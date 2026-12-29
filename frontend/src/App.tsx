@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
   ApiError,
   getHealth,
@@ -23,6 +24,7 @@ import type {
   InspectionTuningOptions,
 } from './types'
 import { isInspectionActive } from './utils/format'
+import { EASE_OUT_EXPO } from './utils/motion'
 
 function parseHashRoute(hash: string): AppRoute {
   const cleaned = hash.replace(/^#\/?/, '').trim()
@@ -252,68 +254,83 @@ export default function App() {
       ? selectedDetail
       : null
 
+  const routeKey =
+    route.page === 'inspection-detail' ? `inspection-detail-${route.id}` : route.page
+
   return (
-    <Layout
-      route={route}
-      health={health}
-      apiOffline={apiOffline}
-      onNavigate={navigate}
-      onOpenNewInspection={() => openModalTab('upload')}
-    >
-      {route.page === 'overview' && (
-        <OverviewPage
-          health={health}
-          apiOffline={apiOffline}
-          inspections={inspections}
-          selectedInspection={activeDetailForOverview}
-          onSelectPreview={handleSelectPreview}
-          onOpenReport={(id) => navigate({ page: 'inspection-detail', id })}
-          onViewAllInspections={() => navigate({ page: 'inspections' })}
-          onOpenModelStatus={() => navigate({ page: 'model' })}
-          onOpenModalTab={openModalTab}
+    <MotionConfig reducedMotion="user">
+      <Layout
+        route={route}
+        health={health}
+        apiOffline={apiOffline}
+        onNavigate={navigate}
+        onOpenNewInspection={() => openModalTab('upload')}
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={routeKey}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+          >
+            {route.page === 'overview' && (
+              <OverviewPage
+                health={health}
+                apiOffline={apiOffline}
+                inspections={inspections}
+                selectedInspection={activeDetailForOverview}
+                onSelectPreview={handleSelectPreview}
+                onOpenReport={(id) => navigate({ page: 'inspection-detail', id })}
+                onViewAllInspections={() => navigate({ page: 'inspections' })}
+                onOpenModelStatus={() => navigate({ page: 'model' })}
+                onOpenModalTab={openModalTab}
+                onUpload={handleUpload}
+                onStartRtsp={handleStartRtsp}
+                onStop={handleStop}
+              />
+            )}
+
+            {route.page === 'inspections' && (
+              <InspectionsPage
+                inspections={inspections}
+                loading={!inspectionsLoaded}
+                onOpenReport={(id) => navigate({ page: 'inspection-detail', id })}
+              />
+            )}
+
+            {route.page === 'inspection-detail' && (
+              <InspectionDetailPage
+                inspectionId={route.id}
+                inspection={activeDetailForReport}
+                error={detailError}
+                onBack={() => navigate({ page: 'inspections' })}
+                onStop={handleStop}
+              />
+            )}
+
+            {route.page === 'model' && (
+              <ModelStatusPage
+                health={health}
+                apiOffline={apiOffline}
+                onReloadModel={handleReloadModel}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        <NewInspectionModal
+          open={modalOpen}
+          initialTab={modalInitialTab}
+          model={health?.model ?? null}
+          storage={health?.storage ?? null}
+          hasActiveInspection={hasActiveRun}
+          onClose={() => setModalOpen(false)}
           onUpload={handleUpload}
           onStartRtsp={handleStartRtsp}
-          onStop={handleStop}
+          onOpenModelStatus={() => navigate({ page: 'model' })}
         />
-      )}
-
-      {route.page === 'inspections' && (
-        <InspectionsPage
-          inspections={inspections}
-          loading={!inspectionsLoaded}
-          onOpenReport={(id) => navigate({ page: 'inspection-detail', id })}
-        />
-      )}
-
-      {route.page === 'inspection-detail' && (
-        <InspectionDetailPage
-          inspectionId={route.id}
-          inspection={activeDetailForReport}
-          error={detailError}
-          onBack={() => navigate({ page: 'inspections' })}
-          onStop={handleStop}
-        />
-      )}
-
-      {route.page === 'model' && (
-        <ModelStatusPage
-          health={health}
-          apiOffline={apiOffline}
-          onReloadModel={handleReloadModel}
-        />
-      )}
-
-      <NewInspectionModal
-        open={modalOpen}
-        initialTab={modalInitialTab}
-        model={health?.model ?? null}
-        storage={health?.storage ?? null}
-        hasActiveInspection={hasActiveRun}
-        onClose={() => setModalOpen(false)}
-        onUpload={handleUpload}
-        onStartRtsp={handleStartRtsp}
-        onOpenModelStatus={() => navigate({ page: 'model' })}
-      />
-    </Layout>
+      </Layout>
+    </MotionConfig>
   )
 }

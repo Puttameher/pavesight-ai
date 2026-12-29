@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, WifiOff } from 'lucide-react'
+import { ArrowRight, WifiOff } from 'lucide-react'
 import { DetectionPanel } from '../components/DetectionPanel'
 import { InspectionTable } from '../components/InspectionTable'
 import { MetricStrip } from '../components/MetricStrip'
@@ -48,49 +48,53 @@ export function OverviewPage({
       : inspections.some((item) => isInspectionActive(item.status))
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       {apiOffline && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#E05252]/35 bg-[#E05252]/10 px-4 py-2.5 text-[12.5px] text-[#E05252]">
-          <div className="flex items-center gap-2">
-            <WifiOff className="h-4 w-4 shrink-0" />
-            <span>
-              Backend API is unreachable. Start the FastAPI server on{' '}
-              <span className="font-mono text-[12px]">127.0.0.1:8000</span> and data will resume
-              automatically.
-            </span>
-          </div>
+        <div className="glass-dock relative flex flex-wrap items-center gap-2 overflow-hidden rounded-[5px] py-2 pr-3.5 pl-4 text-[12px] text-[#EB5757]">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 w-[2px] bg-[#EB5757]"
+          />
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Backend API unreachable. Start the FastAPI server on{' '}
+            <span className="font-mono text-[11.5px]">127.0.0.1:8000</span> and telemetry will
+            resume automatically.
+          </span>
         </div>
       )}
 
       <MetricStrip summary={health?.summary ?? null} activeProcessing={activeRun} />
 
       {modelNeedsAttention && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#E5B84B]/30 bg-[#E5B84B]/8 px-4 py-2.5">
-          <div className="flex min-w-0 items-start gap-2.5 text-[12.5px]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E5B84B]" />
-            <div className="min-w-0">
-              <span className="font-medium text-[#E5B84B]">
-                {getModelStatusLabel(model.status)}
-              </span>
-              <span className="mx-1.5 text-[#697682]">·</span>
-              <span className="text-[#E8EDF2]/90">
-                {model.error_message ??
-                  'Place trained RDD2022 weights at backend/models/best.pt to enable inference.'}
-              </span>
-            </div>
+        <div className="glass-dock relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[5px] py-1.5 pr-3 pl-4">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 w-[2px] bg-[#E5B84B]"
+          />
+          <div className="flex min-w-0 items-center gap-2 text-[11.5px]">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E5B84B]" />
+            <span className="shrink-0 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#E5B84B]">
+              {getModelStatusLabel(model.status)}
+            </span>
+            <span className="text-[#5A6672]">·</span>
+            <span className="truncate text-[#8E9AA6]">
+              {model.error_message ??
+                'Place trained RDD2022 weights at backend/models/best.pt to enable inference.'}
+            </span>
           </div>
           <button
             type="button"
             onClick={onOpenModelStatus}
-            className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-[#E5B84B]/35 bg-[#151A1F] px-2.5 py-1 text-[12px] font-medium text-[#E5B84B] transition-colors hover:border-[#E5B84B] hover:text-[#E8EDF2]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-white/[0.07] bg-[#13181E] px-2 py-0.5 text-[11px] font-medium text-[#EEF2F6] transition-colors hover:border-[#E5B84B]/60 hover:text-[#E5B84B]"
           >
-            <span>Configure model</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <span>Configure</span>
+            <ArrowRight className="h-3 w-3" />
           </button>
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="grid gap-3.5 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-8">
           <VideoWorkspace
             selectedInspection={selectedInspection}

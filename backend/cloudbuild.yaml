@@ -1,0 +1,51 @@
+# PaveSight AI — Google Cloud Build & Cloud Run deployment pipeline
+# Builds backend/Dockerfile with the SHA-256 verified RDD2022 YOLO11n weights
+# baked into the image, then deploys to Cloud Run (Mumbai: asia-south1).
+#
+# Run from Google Cloud Shell inside the cloned repo root:
+#   gcloud builds submit backend --config backend/cloudbuild.yaml \
+#     --substitutions=_REGION=asia-south1,_SERVICE=pavesight-backend
+
+substitutions:
+  _REGION: asia-south1
+  _SERVICE: pavesight-backend
+  _REPO: pavesight
+  _DOWNLOAD_PRETRAINED_WEIGHTS: "true"
+
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - build
+      - --build-arg
+      - DOWNLOAD_PRETRAINED_WEIGHTS=${_DOWNLOAD_PRETRAINED_WEIGHTS}
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${BUILD_ID}
+      - .
+
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${BUILD_ID}
+
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${BUILD_ID}
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=8000
+      - --cpu=2
+      - --memory=2Gi
+      - --timeout=900
+      - --concurrency=16
+      - --min-instances=0
+      - --max-instances=1
+      - --no-cpu-throttling
+      - --set-env-vars=MODEL_PATH=/app/models/best.pt,CORS_ORIGINS=https://pavesight-ai.vercel.app
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${BUILD_ID}

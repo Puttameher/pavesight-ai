@@ -217,7 +217,7 @@ export function NewInspectionModal({
                 >
                   New road inspection
                 </h2>
-                <p className="mt-0.5 text-[11.5px] text-[#5A6672]">
+                <p className="mt-0.5 text-[11.5px] text-[#8E9AA6]">
                   Upload recorded drone footage or connect a live RTSP stream.
                 </p>
               </div>
@@ -387,7 +387,7 @@ export function NewInspectionModal({
                     placeholder="rtsp://camera-host:554/stream"
                     className="h-9 w-full rounded-[4px] border border-white/[0.14] bg-[#07090B] px-3 font-mono text-[12px] text-[#EEF2F6] placeholder-[#5A6672] transition-colors focus:border-[#C6F135]/80 focus:outline-none"
                   />
-                  <p className="flex items-start gap-1.5 text-[11px] text-[#5A6672]">
+                  <p className="flex items-start gap-1.5 text-[11px] text-[#8E9AA6]">
                     <Lock className="mt-0.5 h-3 w-3 shrink-0 text-[#5EC8D8]" />
                     <span>
                       Embedded stream credentials are masked before saving to inspection history or
@@ -403,7 +403,7 @@ export function NewInspectionModal({
                   <SlidersHorizontal className="h-3 w-3" />
                   <span>Inference parameters</span>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-[1fr_88px_1.45fr] sm:items-end">
                   <div>
                     <div className="flex items-center justify-between text-[11px]">
                       <label htmlFor="modal-conf" className="text-[#8E9AA6]">
@@ -458,7 +458,7 @@ export function NewInspectionModal({
                       id="modal-tracker"
                       value={tracker}
                       onChange={(e) => setTracker(e.target.value)}
-                      className="mt-1 h-8 w-full rounded-[4px] border border-white/[0.14] bg-[#07090B] px-2 text-[12px] text-[#EEF2F6] transition-colors focus:border-[#C6F135]/80 focus:outline-none"
+                      className="mt-1 h-8 w-full truncate rounded-[4px] border border-white/[0.14] bg-[#07090B] px-2 text-[12px] whitespace-nowrap text-[#EEF2F6] transition-colors focus:border-[#C6F135]/80 focus:outline-none"
                     >
                       {TRACKER_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>

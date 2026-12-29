@@ -29,15 +29,15 @@ function CommandBlock({ command }: { command: string }) {
   }
 
   return (
-    <div className="group relative overflow-hidden rounded-[4px] border border-white/[0.07] bg-[#07090B]">
-      <pre className="overflow-x-auto py-2.5 pr-11 pl-3 font-mono text-[11px] leading-relaxed text-[#EEF2F6]">
+    <div className="group flex items-start gap-2 rounded-[4px] border border-white/[0.08] bg-[#07090B] py-2 pr-2 pl-3">
+      <pre className="min-w-0 flex-1 overflow-x-auto font-mono text-[11px] leading-relaxed text-[#EEF2F6]">
         <code>{command}</code>
       </pre>
       <button
         type="button"
         onClick={handleCopy}
         aria-label="Copy command"
-        className="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-white/[0.07] bg-[#13181E] text-[#8E9AA6] opacity-70 transition-[color,background-color,border-color,opacity] group-hover:opacity-100 hover:border-white/[0.14] hover:text-[#EEF2F6]"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-white/[0.09] bg-[#13181E] text-[#8E9AA6] opacity-80 transition-[color,background-color,border-color,opacity] group-hover:opacity-100 hover:border-white/[0.16] hover:text-[#EEF2F6]"
       >
         {copied ? (
           <Check className="h-3 w-3 text-[#5DD389]" />
@@ -177,8 +177,8 @@ export function ModelStatusPage({
       )}
 
       {/* Diagnostics grid */}
-      <div className="grid gap-3.5 lg:grid-cols-12">
-        <section className="panel-frame overflow-hidden lg:col-span-8">
+      <div className="grid gap-3.5 lg:grid-cols-12 lg:items-stretch">
+        <section className="panel-frame flex flex-col overflow-hidden lg:col-span-8">
           <div className="border-b border-white/[0.07] px-4 py-2.5">
             <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
               Checkpoint &amp; inference
@@ -234,7 +234,7 @@ export function ModelStatusPage({
           )}
         </section>
 
-        <section className="panel-frame overflow-hidden lg:col-span-4">
+        <section className="panel-frame flex flex-col overflow-hidden lg:col-span-4">
           <div className="border-b border-white/[0.07] px-4 py-2.5">
             <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
               Runtime environment
@@ -252,6 +252,10 @@ export function ModelStatusPage({
                 { label: 'Ultralytics', value: system.ultralytics_version ?? 'Not installed' },
                 { label: 'OpenCV', value: system.opencv_version ?? 'Not installed' },
                 {
+                  label: 'Database backend',
+                  value: system.database_backend ?? 'sqlite',
+                },
+                {
                   label: 'Upload limit',
                   value: health ? `${health.storage.max_upload_mb} MB` : '—',
                 },
@@ -261,7 +265,7 @@ export function ModelStatusPage({
                 },
               ].map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-4 px-4 py-2.5">
-                  <dt className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#5A6672]">
+                  <dt className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7C8894]">
                     {row.label}
                   </dt>
                   <dd className="font-mono text-[11.5px] text-[#EEF2F6] tabular-nums">{row.value}</dd>

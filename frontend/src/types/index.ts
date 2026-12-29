@@ -45,6 +45,7 @@ export interface SystemInfoResponse {
   torch_version: string | null
   ultralytics_version: string | null
   opencv_version: string | null
+  database_backend?: string
 }
 
 export interface DashboardSummaryResponse {

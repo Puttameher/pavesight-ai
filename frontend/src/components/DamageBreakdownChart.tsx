@@ -10,9 +10,9 @@ interface DamageBreakdownChartProps {
 
 const CHART_WIDTH = 720
 const CHART_HEIGHT = 220
-const PAD_LEFT = 44
-const PAD_RIGHT = 18
-const PAD_TOP = 24
+const PAD_LEFT = 42
+const PAD_RIGHT = 32
+const PAD_TOP = 26
 const PAD_BOTTOM = 30
 
 function buildSmoothLine(coords: Array<{ x: number; y: number }>): string {
@@ -45,11 +45,13 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
     const maxSec = Math.max(1, sorted[sorted.length - 1].time_second)
     const minSec = sorted[0].time_second
     const spanSec = Math.max(1, maxSec - minSec)
-    const maxVal = Math.max(
+    const rawMax = Math.max(
       1,
       ...sorted.map((p) => Math.max(p.frame_detections, p.unique_new_tracks)),
     )
-    const niceMax = maxVal <= 4 ? maxVal : Math.ceil(maxVal / 2) * 2
+    // Pick a clean uniform integer step across 3 intervals so Y ticks are always evenly spaced (e.g. 0, 2, 4, 6).
+    const step = rawMax <= 3 ? 1 : Math.ceil(rawMax / 3)
+    const niceMax = step * 3
     const innerW = CHART_WIDTH - PAD_LEFT - PAD_RIGHT
     const innerH = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM
     const baselineY = PAD_TOP + innerH
@@ -75,13 +77,10 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
     const uniqueLine = buildSmoothLine(uniqueCoords)
     const uniqueArea = buildSmoothArea(uniqueCoords, baselineY)
 
-    const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-      value: Math.round(niceMax * t),
-      y: baselineY - t * innerH,
+    const uniqueYTicks = [0, 1, 2, 3].map((i) => ({
+      value: i * step,
+      y: yFor(i * step),
     }))
-    const uniqueYTicks = yTicks.filter(
-      (tick, i, arr) => i === 0 || tick.value !== arr[i - 1].value,
-    )
 
     const xTickIndices = new Set<number>([0, points.length - 1])
     if (points.length >= 4) {
@@ -294,13 +293,21 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
             )}
 
             {/* X axis labels */}
-            {chart.xTicks.map((tick) => (
+            {chart.xTicks.map((tick, idx) => (
               <text
                 key={`x-${tick.time_second}`}
                 x={tick.x}
                 y={CHART_HEIGHT - 8}
-                textAnchor="middle"
-                fill="#5A6672"
+                textAnchor={
+                  chart.xTicks.length === 1
+                    ? 'middle'
+                    : idx === 0
+                      ? 'start'
+                      : idx === chart.xTicks.length - 1
+                        ? 'end'
+                        : 'middle'
+                }
+                fill="#7C8894"
                 fontSize="10"
                 fontFamily="'JetBrains Mono', monospace"
               >

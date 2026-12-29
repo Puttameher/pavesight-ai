@@ -372,75 +372,104 @@ export function InspectionDetailPage({
           </div>
         </div>
 
-        <div className="panel-frame overflow-hidden lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
-            <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-              Class matrix
-            </h2>
-            <span className="font-mono text-[10.5px] text-[#5A6672] tabular-nums">
-              {formatInteger(inspection.untracked_frame_detections)} untracked
-            </span>
-          </div>
-
-          {classKeys.length === 0 ? (
-            <div className="px-4 py-12 text-center text-[12px] text-[#5A6672]">
-              No damage classes detected in this inspection.
+        <div className="flex flex-col gap-3.5 lg:col-span-5">
+          <div className="panel-frame overflow-hidden">
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
+              <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
+                Class matrix
+              </h2>
+              <span className="font-mono text-[10.5px] text-[#7C8894] tabular-nums">
+                {formatInteger(inspection.untracked_frame_detections)} untracked
+              </span>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[12px]">
-                <thead>
-                  <tr className="border-b border-white/[0.07] bg-[#07090B]/60 font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
-                    <th className="px-4 py-2 font-medium">Class</th>
-                    <th className="px-3 py-2 text-right font-medium">Unique</th>
-                    <th className="px-3 py-2 text-right font-medium">Frame</th>
-                    <th className="px-4 py-2 text-right font-medium">Untracked</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.06]">
-                  {classKeys.map((cls) => (
-                    <tr key={cls} className="h-9 transition-colors hover:bg-white/[0.02]">
-                      <td className="px-4 py-1.5">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-2 w-2 rounded-[2px]"
-                            style={{ backgroundColor: getClassColor(cls) }}
-                          />
-                          <span className="font-mono text-[11px] text-[#8E9AA6]">{cls}</span>
-                          <span className="text-[#EEF2F6]">
-                            {getClassDisplayName(cls, inspection.display_names)}
-                          </span>
-                        </div>
+
+            {classKeys.length === 0 ? (
+              <div className="px-4 py-12 text-center text-[12px] text-[#5A6672]">
+                No damage classes detected in this inspection.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[12px]">
+                  <thead>
+                    <tr className="border-b border-white/[0.07] bg-[#07090B]/60 font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#7C8894]">
+                      <th className="px-4 py-2 font-medium">Class</th>
+                      <th className="px-3 py-2 text-right font-medium">Unique</th>
+                      <th className="px-3 py-2 text-right font-medium">Frame</th>
+                      <th className="px-4 py-2 text-right font-medium">Untracked</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {classKeys.map((cls) => (
+                      <tr key={cls} className="h-9 transition-colors hover:bg-white/[0.02]">
+                        <td className="px-4 py-1.5">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2 w-2 rounded-[2px]"
+                              style={{ backgroundColor: getClassColor(cls) }}
+                            />
+                            <span className="font-mono text-[11px] text-[#8E9AA6]">{cls}</span>
+                            <span className="text-[#EEF2F6]">
+                              {getClassDisplayName(cls, inspection.display_names)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono font-semibold text-[#5EC8D8] tabular-nums">
+                          {formatInteger(inspection.class_counts[cls] ?? 0)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono text-[#EEF2F6] tabular-nums">
+                          {formatInteger(inspection.frame_class_counts[cls] ?? 0)}
+                        </td>
+                        <td className="px-4 py-1.5 text-right font-mono text-[#8E9AA6] tabular-nums">
+                          {formatInteger(inspection.untracked_class_counts[cls] ?? 0)}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="h-9 bg-white/[0.025] font-medium">
+                      <td className="px-4 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8E9AA6]">
+                        Total
                       </td>
-                      <td className="px-3 py-1.5 text-right font-mono font-semibold text-[#5EC8D8] tabular-nums">
-                        {formatInteger(inspection.class_counts[cls] ?? 0)}
+                      <td className="px-3 py-1.5 text-right font-mono text-[#5EC8D8] tabular-nums">
+                        {formatInteger(inspection.unique_tracked_objects)}
                       </td>
                       <td className="px-3 py-1.5 text-right font-mono text-[#EEF2F6] tabular-nums">
-                        {formatInteger(inspection.frame_class_counts[cls] ?? 0)}
+                        {formatInteger(inspection.total_frame_detections)}
                       </td>
                       <td className="px-4 py-1.5 text-right font-mono text-[#8E9AA6] tabular-nums">
-                        {formatInteger(inspection.untracked_class_counts[cls] ?? 0)}
+                        {formatInteger(inspection.untracked_frame_detections)}
                       </td>
                     </tr>
-                  ))}
-                  <tr className="h-9 bg-white/[0.025] font-medium">
-                    <td className="px-4 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8E9AA6]">
-                      Total
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-[#5EC8D8] tabular-nums">
-                      {formatInteger(inspection.unique_tracked_objects)}
-                    </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-[#EEF2F6] tabular-nums">
-                      {formatInteger(inspection.total_frame_detections)}
-                    </td>
-                    <td className="px-4 py-1.5 text-right font-mono text-[#8E9AA6] tabular-nums">
-                      {formatInteger(inspection.untracked_frame_detections)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="panel-frame flex-1 overflow-hidden">
+            <div className="border-b border-white/[0.07] px-4 py-2.5">
+              <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
+                Run configuration
+              </h2>
             </div>
-          )}
+            <dl className="divide-y divide-white/[0.06] text-[12px]">
+              {[
+                { label: 'Input source', value: inspection.source_type.toUpperCase() },
+                { label: 'Tracker', value: inspection.tracker },
+                { label: 'Model checkpoint', value: inspection.model_checkpoint ?? '—' },
+                { label: 'Confidence threshold', value: inspection.confidence_threshold.toFixed(2) },
+                { label: 'Target sample FPS', value: `${inspection.frame_sample_fps} fps` },
+                { label: 'Video encoder codec', value: inspection.output_codec ?? '—' },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center justify-between gap-4 px-4 py-2">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7C8894]">
+                    {item.label}
+                  </dt>
+                  <dd className="font-mono text-[11.5px] text-[#EEF2F6] tabular-nums">
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
       </div>
 
@@ -477,7 +506,7 @@ export function InspectionDetailPage({
               ))}
             </select>
 
-            <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-[4px] border border-white/[0.07] bg-[#07090B] px-2.5 text-[11.5px] text-[#8E9AA6] transition-colors hover:border-white/[0.14] hover:text-[#EEF2F6]">
+            <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-[4px] border border-white/[0.09] bg-[#07090B] px-2.5 text-[11.5px] text-[#8E9AA6] transition-colors hover:border-white/[0.16] hover:text-[#EEF2F6]">
               <input
                 type="checkbox"
                 checked={trackedOnly}
@@ -485,8 +514,20 @@ export function InspectionDetailPage({
                   setTrackedOnly(e.target.checked)
                   setDetOffset(0)
                 }}
-                className="accent-[#C6F135]"
+                className="peer sr-only"
               />
+              <span
+                aria-hidden="true"
+                className={`flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border transition-colors ${
+                  trackedOnly
+                    ? 'border-[#C6F135] bg-[#C6F135] text-[#07090B]'
+                    : 'border-white/[0.22] bg-[#13181E] text-transparent'
+                }`}
+              >
+                <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 fill-none stroke-current stroke-[2.2]">
+                  <path d="M2.5 6.5L5 9L9.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
               Tracked only
             </label>
           </div>

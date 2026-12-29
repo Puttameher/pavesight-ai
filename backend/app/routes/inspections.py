@@ -69,6 +69,7 @@ def get_health(request: Request) -> HealthResponse:
             torch_version=_get_version("torch"),
             ultralytics_version=_get_version("ultralytics"),
             opencv_version=_get_version("cv2"),
+            database_backend=getattr(db, "backend_name", "sqlite"),
         ),
         summary=DashboardSummaryResponse(**summary),
     )

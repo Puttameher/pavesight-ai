@@ -43,6 +43,7 @@ class SystemInfoResponse(BaseModel):
     torch_version: str | None = None
     ultralytics_version: str | None = None
     opencv_version: str | None = None
+    database_backend: str = "sqlite"
 
 
 class DashboardSummaryResponse(BaseModel):

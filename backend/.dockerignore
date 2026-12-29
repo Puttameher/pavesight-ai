@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+storage/pavesight.db*
+storage/uploads/*
+storage/processed/*
+models/*.pt
+tests/

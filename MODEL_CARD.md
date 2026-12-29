@@ -1,13 +1,17 @@
 # PaveSight AI — Model Card
 
 ## Overview
-- **Intended role:** Inspection-assistance object detection for aerial (drone) road footage.
+- **Intended role:** Inspection-assistance object detection for aerial (drone) and forward-facing road footage.
 - **Not intended for:** Autonomous road-engineering decisions, safety certifications, or generic object detection.
 - **Default checkpoint path:** `backend/models/best.pt` (configurable via `MODEL_PATH` in `backend/.env`).
-- **Current repository state:** **No trained road-damage checkpoint is bundled in this repository.** The application starts honestly in `not_configured` mode until you supply compatible weights.
+- **Active local checkpoint (installed & checksum-verified locally; gitignored):**
+  - **Source:** [`Solenvo/yolo11n-rdd2022`](https://huggingface.co/Solenvo/yolo11n-rdd2022) (`yolo11n-rdd2022.pt`, 5,517,241 bytes)
+  - **SHA-256:** `d262ea5c4f834cc39e3fcaf6c63b5c00012aa69b48b1f2b5d4fcef561162a598` (verified against upstream `SHA256SUMS.txt`)
+  - **License:** `AGPL-3.0` (matches Ultralytics YOLO; verify license obligations before redistributing weights or commercial deployment).
+  - **Note:** Weights are excluded from git (`backend/models/*.pt` in `.gitignore`). Download directly from Hugging Face into `backend/models/best.pt` when cloning on a new machine.
 
 ## Architecture & Inference Stack
-- **Model family:** Ultralytics YOLO (`ultralytics==8.4.265`, PyTorch `2.16.0+cpu` in this local environment).
+- **Model family:** Ultralytics YOLO11n (`ultralytics==8.4.265`, PyTorch `2.16.0+cpu` in this local environment).
 - **Tracker:** BoT-SORT (`botsort.yaml` default, optional `backend/configs/botsort_drone.yaml` preset with `sparseOptFlow` Global Motion Compensation and `with_reid: False`, plus `bytetrack.yaml` for benchmarking).
 - **Default inference parameters:** `INFERENCE_IMAGE_SIZE=640`, `CONFIDENCE_THRESHOLD=0.35`, `FRAME_SAMPLE_FPS=5`.
 
@@ -24,25 +28,31 @@
 `backend/app/services/detector.py` reads `model.names` directly from the loaded checkpoint and rejects generic COCO weights (e.g., `yolo11n.pt`) with status `unsupported_classes` instead of fabricating or remapping detections.
 
 ## Target Dataset
-- **Primary dataset to investigate:** **RDD2022** (Road Damage Dataset 2022), specifically the **China Drone** subset captured from aerial viewpoints.
-- **Source:** Figshare DOI `10.6084/m9.figshare.21431547` / `sekilab/RoadDamageDetector`.
-- **Format:** Raw annotations use Pascal VOC XML; convert using `backend/scripts/convert_voc_to_yolo.py`.
-- **License:** **CC BY-SA 4.0** (verify terms before redistributing derived datasets or models; give appropriate attribution and respect ShareAlike requirements).
+- **Primary dataset:** **RDD2022** (Road Damage Dataset 2022), `doi:10.6084/m9.figshare.21431547.v1`.
+  - Upstream `Solenvo/yolo11n-rdd2022` was trained across multi-country RDD2022 splits (30,651 train / 3,899 val / 3,835 test, 24 epochs at 640×640, including Norwegian crops, negative frames, weighted sampling, and mosaic).
+  - For drone-specific fine-tuning on the **China Drone** subset, raw annotations use Pascal VOC XML; convert using `backend/scripts/convert_voc_to_yolo.py`.
+- **Dataset license:** **CC BY-SA 4.0** (verify terms before redistributing derived datasets or models; give appropriate attribution and respect ShareAlike requirements).
 
 ## Training Details
-- **Status:** **Not trained during MVP build.** No dataset or GPU was present on the local development machine (Intel Core i5-8350U, Intel UHD Graphics 620, no CUDA).
-- **Optional script:** `backend/scripts/train_rdd2022.py` supports fine-tuning from a YOLO base checkpoint on a CUDA GPU or cloud notebook.
+- **Pretrained checkpoint (`Solenvo/yolo11n-rdd2022`):** Trained upstream on an NVIDIA A100 (batch 64, 640×640, 24 epochs, seed 2707, EMA weights). Not re-trained locally.
+- **Optional local fine-tuning script:** `backend/scripts/train_rdd2022.py` supports fine-tuning from a YOLO base checkpoint on a CUDA GPU or cloud notebook.
 
 ## Evaluation Metrics
-- **Precision / Recall / mAP@50 / mAP@50-95:** **Unmeasured.** Do not cite benchmark figures until a checkpoint is evaluated on a held-out validation split.
-- **Inference FPS:** **Unmeasured on real road-damage weights.** Measured per inspection at runtime and stored in SQLite (`processing_fps` and `inference_fps`).
+- **Upstream published metrics (`Solenvo/yolo11n-rdd2022` model card, full-frame 640 px):**
+  - Validation mAP@50: `53.31%` (vs. `51.11%` baseline control)
+  - Test mAP@50 (study split): `55.72%` (vs. `52.96%` baseline control)
+  - *(Note: these are upstream figures on Solenvo's RDD2022 split, **not** independently measured on drone imagery here.)*
+- **Local smoke-test measurement (this Windows host, Intel Core i5-8350U CPU, `960×540` panning clip of real RDD2022 image `Norway_000891.jpg`, 15 sampled frames, `botsort_drone.yaml`, `conf=0.25`, `imgsz=640`):**
+  - `inference_fps`: `5.68 FPS`
+  - `processing_fps`: `2.94 FPS` (full pipeline including decode, tracking, annotation, `avc1` H.264 encode, JPEG preview, and SQLite write)
+  - Detections: `15` frame detections consolidated into `1` unique tracked object (`D00`: Longitudinal crack), `0` untracked detections.
 
 ## Known Limitations
-1. No road-damage weights included — real road damage detection cannot be verified until a trained checkpoint is supplied.
-2. Aerial imagery differs sharply by altitude, sun angle, shadow, motion blur, and asphalt color; models trained on China Drone footage may generalize poorly to other regions or flight altitudes without fine-tuning.
-3. Tracking IDs reduce repeated counting across consecutive frames, but severe occlusion, fast camera rotation, or low sample rates can cause ID switches or untracked detections (`track_id = null`).
-4. Hardware without CUDA runs on CPU only, which limits achievable FPS at `640` input resolution.
+1. `Solenvo/yolo11n-rdd2022` was trained on multi-country RDD2022 drives (mostly vehicle-mounted / street-level perspectives, not exclusively aerial drone footage). Fine-tuning on RDD2022 `China_Drone` and your target drone's altitude/camera angle is recommended for real aerial inspection.
+2. Tracking verification above used a panning clip synthesized from one real RDD2022 photograph — real moving drone footage accuracy and ID stability remain unverified.
+3. Severe occlusion, fast camera rotation, or low sample rates can cause ID switches or untracked detections (`track_id = null`).
+4. Hardware without CUDA runs on CPU only (~`2.9 FPS` full pipeline / `5.7 FPS` inference measured on i5-8350U at `640`).
 
 ## Licensing Notes
-- **Ultralytics YOLO:** Check Ultralytics licensing (AGPL-3.0 / Enterprise) before commercial redistribution.
-- **RDD2022 dataset:** CC BY-SA 4.0.
+- **Ultralytics YOLO & `Solenvo/yolo11n-rdd2022` weights:** `AGPL-3.0` (review Ultralytics licensing before commercial redistribution).
+- **RDD2022 dataset:** `CC BY-SA 4.0`.

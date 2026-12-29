@@ -74,3 +74,16 @@ def test_stale_inspections_marked_failed_on_recovery(tmp_path: Path) -> None:
     assert rec["status"] == "failed"
     assert rec["completed_at"] is not None
     assert "restart" in (rec["error_message"] or "").lower() or "stopped" in (rec["error_message"] or "").lower()
+
+
+def test_postgres_dsn_normalization_and_sqlite_fallback(tmp_path: Path) -> None:
+    from app.config import Settings
+    from app.database import create_database
+    from app.postgres_database import _normalize_dsn
+
+    assert _normalize_dsn("postgres://u:p@host:5432/db") == "postgresql://u:p@host:5432/db"
+    assert _normalize_dsn("postgresql://u:p@host:5432/db") == "postgresql://u:p@host:5432/db"
+
+    settings = Settings(DATABASE_PATH=str(tmp_path / "fallback.db"), DATABASE_URL=None)
+    db = create_database(settings)
+    assert db.backend_name == "sqlite"

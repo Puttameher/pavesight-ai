@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     # Storage & validation
     storage_dir: str = Field(default="backend/storage", alias="STORAGE_DIR")
     database_path: str = Field(default="backend/storage/pavesight.db", alias="DATABASE_PATH")
+    database_url: str | None = Field(default=None, alias="DATABASE_URL")
     max_upload_mb: int = Field(default=500, ge=1, le=5000, alias="MAX_UPLOAD_MB")
     allowed_extensions: str = Field(default=".mp4,.mov,.avi", alias="ALLOWED_VIDEO_EXTENSIONS")
 

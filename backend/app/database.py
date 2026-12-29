@@ -76,6 +76,8 @@ def utc_now_iso() -> str:
 class Database:
     """Thread-safe SQLite repository for PaveSight AI."""
 
+    backend_name = "sqlite"
+
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -653,3 +655,13 @@ class Database:
             "unique_tracked_objects": int(row["unique_tracked_objects"] if row else 0),
             "current_processing_fps": round(fps, 2),
         }
+
+
+def create_database(settings: Any) -> Any:
+    """Select Postgres when DATABASE_URL is set, otherwise fall back to local SQLite."""
+    db_url = (getattr(settings, "database_url", None) or "").strip()
+    if db_url.startswith(("postgresql://", "postgres://")):
+        from app.postgres_database import PostgresDatabase
+
+        return PostgresDatabase(db_url)
+    return Database(settings.resolved_database_path)

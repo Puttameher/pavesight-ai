@@ -83,6 +83,20 @@ Open `http://127.0.0.1:5173` in your browser. Interactive API docs are available
 
 ## Configuring Road-Damage Model Weights
 
+### Option A — Quick Start with Pretrained RDD2022 YOLO11n Weights
+
+Download the checksum-verified [`Solenvo/yolo11n-rdd2022`](https://huggingface.co/Solenvo/yolo11n-rdd2022) checkpoint (`AGPL-3.0`, classes `D00`, `D10`, `D20`, `D40`) into `backend\models\best.pt`:
+
+```powershell
+curl.exe -fL "https://huggingface.co/Solenvo/yolo11n-rdd2022/resolve/main/yolo11n-rdd2022.pt" -o "d:\youtube\pavesight.ai\backend\models\best.pt"
+Get-FileHash "d:\youtube\pavesight.ai\backend\models\best.pt" -Algorithm SHA256
+# Expected: D262EA5C4F834CC39E3FCAF6C63B5C00012AA69B48B1F2B5D4FCEF561162A598
+```
+
+Then open **Model Status** in the dashboard and click **Reload model**. (Weights are gitignored by default.)
+
+### Option B — Train on RDD2022 China Drone
+
 1. Download the **RDD2022** dataset (CC BY-SA 4.0) from Figshare (`10.6084/m9.figshare.21431547`) and extract the **China Drone** subset.
 2. Convert Pascal VOC XML annotations to YOLO format:
    ```powershell
@@ -100,6 +114,23 @@ Open `http://127.0.0.1:5173` in your browser. Interactive API docs are available
      --install-best-to backend\models\best.pt
    ```
 4. Place the trained checkpoint at `backend/models/best.pt` (or update `MODEL_PATH` in `backend/.env`), then open **Model Status** in the dashboard and click **Reload model**.
+
+---
+
+## Optional PostgreSQL (Supabase / Railway) & Backend Container
+
+Local runs default to SQLite (`backend/storage/pavesight.db`). To use PostgreSQL instead (Supabase Postgres or Railway Postgres), set `DATABASE_URL` in `backend/.env` or your container host:
+
+```env
+DATABASE_URL=postgresql://user:password@host:5432/postgres
+CORS_ORIGINS=https://pavesight-ai.vercel.app,http://127.0.0.1:5173
+```
+
+The schema migration (`backend/migrations/001_init_postgres.sql`) runs automatically on startup and enables Row Level Security (RLS) by default. To containerize the backend for Railway/Render/Fly.io:
+
+```powershell
+docker build --build-arg DOWNLOAD_PRETRAINED_WEIGHTS=true -t pavesight-backend .\backend
+```
 
 ---
 

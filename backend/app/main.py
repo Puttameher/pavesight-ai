@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
-from app.database import Database
+from app.database import Database, create_database
 from app.routes.inspections import router as inspections_router
 from app.services.detector import RoadDamageDetector
 from app.services.inspection_manager import InspectionManager
@@ -58,9 +58,10 @@ def create_app(
         expose_headers=["X-Error-Code", "Content-Disposition"],
     )
 
-    db = db_override or Database(settings.resolved_database_path)
+    db = db_override or create_database(settings)
     detector = detector_override or RoadDamageDetector(settings)
     manager = InspectionManager(settings=settings, database=db, detector=detector)
+    logger.info("Using database backend: %s", getattr(db, "backend_name", "sqlite"))
 
     app.state.settings = settings
     app.state.db = db

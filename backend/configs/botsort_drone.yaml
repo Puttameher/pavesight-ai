@@ -1,0 +1,25 @@
+# PaveSight AI — BoT-SORT tracker configuration tuned as an initial baseline for drone footage.
+# Reference: https://docs.ultralytics.com/modes/track/
+#
+# Key choice: gmc_method=sparseOptFlow enables Global Motion Compensation (GMC),
+# which estimates camera/drone ego-motion between frames so Kalman filter predictions
+# stay aligned with stationary road damage as the drone flies forward or pans.
+#
+# with_reid is kept False by default to avoid extra compute on CPU-only systems.
+# These values are starting defaults, not benchmarked optima — adjust after evaluating
+# on representative drone video clips.
+
+tracker_type: botsort
+track_high_thresh: 0.30
+track_low_thresh: 0.10
+new_track_thresh: 0.35
+track_buffer: 30
+match_thresh: 0.80
+fuse_score: True
+
+# BoT-SORT specific settings
+gmc_method: sparseOptFlow
+proximity_thresh: 0.50
+appearance_thresh: 0.80
+with_reid: False
+model: auto

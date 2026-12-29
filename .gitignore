@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+
+# Backend runtime data & weights
+backend/storage/pavesight.db
+backend/storage/pavesight.db-journal
+backend/storage/pavesight.db-wal
+backend/storage/pavesight.db-shm
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+backend/storage/processed/*
+!backend/storage/processed/.gitkeep
+backend/models/*.pt
+backend/models/*.onnx
+backend/models/*.engine
+!backend/models/.gitkeep
+backend/.env
+
+# Datasets & training outputs
+datasets/
+runs/
+*.cache
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+*.tsbuildinfo
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,26 @@
+# PaveSight AI — RDD2022 China Drone Dataset Configuration
+# Dataset source: RDD2022 (CC BY-SA 4.0) — https://doi.org/10.6084/m9.figshare.21431547
+#
+# Expected directory layout after running backend/scripts/convert_voc_to_yolo.py:
+#   datasets/rdd2022_china_drone_yolo/
+#     images/train/
+#     images/val/
+#     labels/train/
+#     labels/val/
+
+path: ../../datasets/rdd2022_china_drone_yolo
+train: images/train
+val: images/val
+
+# Class index mapping matches RDD2022 Pascal VOC codes used by PaveSight AI
+names:
+  0: D00
+  1: D10
+  2: D20
+  3: D40
+
+# Human-readable reference (not parsed by Ultralytics):
+#   D00: Longitudinal crack
+#   D10: Transverse crack
+#   D20: Alligator crack
+#   D40: Pothole

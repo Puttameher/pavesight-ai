@@ -433,7 +433,11 @@ def process_video_inspection(
                 annotated = cv2.resize(annotated, (video_width, video_height), interpolation=cv2.INTER_AREA)
 
             writer.write(annotated)
-            jpeg_bytes = encode_jpeg(annotated, quality=settings.jpeg_preview_quality)
+            preview_frame = annotated
+            if annotated.shape[1] > 960:
+                preview_h = max(2, int(round(annotated.shape[0] * (960.0 / float(annotated.shape[1])))))
+                preview_frame = cv2.resize(annotated, (960, preview_h), interpolation=cv2.INTER_AREA)
+            jpeg_bytes = encode_jpeg(preview_frame, quality=min(settings.jpeg_preview_quality, 72))
             if jpeg_bytes is not None:
                 on_frame(jpeg_bytes, processing_fps)
 

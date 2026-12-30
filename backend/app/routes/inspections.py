@@ -329,7 +329,10 @@ def stream_inspection(request: Request, inspection_id: str) -> StreamingResponse
     return StreamingResponse(
         manager.mjpeg_stream(inspection_id),
         media_type="multipart/x-mixed-replace; boundary=frame",
-        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

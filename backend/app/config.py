@@ -93,6 +93,8 @@ class Settings(BaseSettings):
 
     # Model & computer-vision defaults (PRD Section 10)
     model_path: str = Field(default="backend/models/best.pt", alias="MODEL_PATH")
+    pothole_model_path: str = Field(default="backend/models/pothole.pt", alias="POTHOLE_MODEL_PATH")
+    max_pothole_area_ratio: float = Field(default=0.18, ge=0.05, le=1.0, alias="MAX_POTHOLE_AREA_RATIO")
     confidence_threshold: float = Field(default=0.25, ge=0.05, le=0.95, alias="CONFIDENCE_THRESHOLD")
     inference_image_size: int = Field(default=640, ge=160, le=1920, alias="INFERENCE_IMAGE_SIZE")
     frame_sample_fps: float = Field(default=5.0, ge=0.5, le=30.0, alias="FRAME_SAMPLE_FPS")
@@ -130,6 +132,10 @@ class Settings(BaseSettings):
     @property
     def resolved_model_path(self) -> Path:
         return self.resolve_path(self.model_path)
+
+    @property
+    def resolved_pothole_model_path(self) -> Path:
+        return self.resolve_path(self.pothole_model_path)
 
     @property
     def resolved_storage_dir(self) -> Path:

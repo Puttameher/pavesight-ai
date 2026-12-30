@@ -36,12 +36,14 @@ COPY scripts ./scripts
 
 RUN mkdir -p /app/models /app/storage/uploads /app/storage/processed
 
-# Optional: download the SHA256-verified pretrained RDD2022 YOLO11n weights at build time
+# Optional: download SHA256-verified pretrained road-damage + pothole specialist weights at build time
 # by passing --build-arg DOWNLOAD_PRETRAINED_WEIGHTS=true
 ARG DOWNLOAD_PRETRAINED_WEIGHTS=false
 RUN if [ "$DOWNLOAD_PRETRAINED_WEIGHTS" = "true" ]; then \
       curl -fL "https://huggingface.co/Solenvo/yolo11n-rdd2022/resolve/main/yolo11n-rdd2022.pt" -o /app/models/best.pt \
-      && echo "d262ea5c4f834cc39e3fcaf6c63b5c00012aa69b48b1f2b5d4fcef561162a598  /app/models/best.pt" | sha256sum -c -; \
+      && echo "d262ea5c4f834cc39e3fcaf6c63b5c00012aa69b48b1f2b5d4fcef561162a598  /app/models/best.pt" | sha256sum -c - \
+      && curl -fL "https://huggingface.co/Samdutse/pothole-yolov8/resolve/main/best.pt" -o /app/models/pothole.pt \
+      && echo "1067a09d37e4e9081164e6d6da337ad66d8ec7a884a6a194e58703beee804aa2  /app/models/pothole.pt" | sha256sum -c -; \
     fi
 
 EXPOSE 8000

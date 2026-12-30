@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.config import is_road_damage_class_set
+from app.services.detector import _box_iou, _merge_with_nms
 from app.services.tracker import reset_ultralytics_tracker_state, resolve_tracker_config
 
 
@@ -78,6 +79,23 @@ def test_reset_tracker_state_clears_partial_callbacks() -> None:
     assert predictor.vid_path == [None]
     assert predictor.callbacks["on_predict_start"] == []
     assert model.callbacks["on_predict_postprocess_end"] == []
+
+
+def test_dual_model_nms_deduplicates_overlapping_potholes() -> None:
+    assert _box_iou([0.0, 0.0, 10.0, 10.0], [0.0, 0.0, 10.0, 10.0]) == pytest.approx(1.0)
+    assert _box_iou([0.0, 0.0, 10.0, 10.0], [20.0, 20.0, 30.0, 30.0]) == 0.0
+
+    merged = _merge_with_nms(
+        [
+            ([10.0, 10.0, 50.0, 50.0], 0.42, 3, "D40"),
+            ([12.0, 11.0, 51.0, 51.0], 0.65, 3, "D40"),  # overlap -> higher conf wins
+            ([12.0, 11.0, 51.0, 51.0], 0.55, 0, "D00"),  # different class -> kept
+            ([200.0, 200.0, 260.0, 260.0], 0.50, 3, "D40"),  # non-overlapping -> kept
+        ],
+        iou_threshold=0.45,
+    )
+    assert len(merged) == 3
+    assert [round(m[1], 2) for m in merged] == [0.65, 0.55, 0.50]
 
 
 def test_voc_to_yolo_conversion(tmp_path: Path) -> None:

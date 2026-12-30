@@ -6,8 +6,11 @@ When DATABASE_URL is unset, the backend uses SQLite (app/database.py).
 
 from __future__ import annotations
 
+import queue
 import threading
 from collections import Counter, defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -53,11 +56,65 @@ class PostgresDatabase:
         self._dict_row = dict_row
         self.dsn = _normalize_dsn(database_url)
         self._write_lock = threading.Lock()
+        self._pool: queue.LifoQueue[Any] = queue.LifoQueue(maxsize=4)
         self.init_db()
 
-    def _connect(self) -> Any:
+    def _new_connection(self) -> Any:
         # prepare_threshold=None ensures compatibility with Supabase PgBouncer transaction poolers.
-        return self._psycopg.connect(self.dsn, row_factory=self._dict_row, prepare_threshold=None)
+        return self._psycopg.connect(
+            self.dsn,
+            row_factory=self._dict_row,
+            prepare_threshold=None,
+            connect_timeout=10,
+        )
+
+    @contextmanager
+    def _connect(self) -> Generator[Any, None, None]:
+        conn: Any = None
+        try:
+            while True:
+                candidate = self._pool.get_nowait()
+                if not getattr(candidate, "closed", True) and not getattr(candidate, "broken", False):
+                    conn = candidate
+                    break
+                try:
+                    candidate.close()
+                except Exception:
+                    pass
+        except queue.Empty:
+            pass
+
+        if conn is None:
+            conn = self._new_connection()
+
+        healthy = True
+        try:
+            yield conn
+        except Exception:
+            healthy = False
+            try:
+                if not conn.closed:
+                    conn.rollback()
+            except Exception:
+                pass
+            raise
+        finally:
+            if healthy and not getattr(conn, "closed", True) and not getattr(conn, "broken", False):
+                try:
+                    # End any implicit read transaction so pooled connections never stay idle-in-transaction.
+                    if getattr(conn.info, "transaction_status", 0) != 0:
+                        conn.rollback()
+                    self._pool.put_nowait(conn)
+                except (queue.Full, Exception):
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+            else:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def init_db(self) -> None:
         with self._write_lock:

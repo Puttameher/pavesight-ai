@@ -40,6 +40,42 @@ class DetectionPrediction:
     track_id: int | None = None
 
 
+def _box_iou(a: list[float], b: list[float]) -> float:
+    x1 = max(a[0], b[0])
+    y1 = max(a[1], b[1])
+    x2 = min(a[2], b[2])
+    y2 = min(a[3], b[3])
+    inter_w = max(0.0, x2 - x1)
+    inter_h = max(0.0, y2 - y1)
+    inter = inter_w * inter_h
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, a[2] - a[0]) * max(0.0, a[3] - a[1])
+    area_b = max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+    denom = area_a + area_b - inter
+    return inter / denom if denom > 0.0 else 0.0
+
+
+def _merge_with_nms(
+    detections: list[tuple[list[float], float, int, str]],
+    iou_threshold: float = 0.45,
+) -> list[tuple[list[float], float, int, str]]:
+    """Class-aware greedy NMS to avoid double-counting overlapping boxes from dual models."""
+    ordered = sorted(detections, key=lambda item: item[1], reverse=True)
+    kept: list[tuple[list[float], float, int, str]] = []
+    for cand in ordered:
+        c_box, _, c_cls_id, _ = cand
+        duplicate = False
+        for existing in kept:
+            e_box, _, e_cls_id, _ = existing
+            if c_cls_id == e_cls_id and _box_iou(c_box, e_box) >= iou_threshold:
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(cand)
+    return kept
+
+
 class ModelNotReadyError(RuntimeError):
     """Raised when inference is requested without a valid road-damage model."""
 
@@ -57,6 +93,8 @@ class RoadDamageDetector:
         self._inference_lock = threading.Lock()
 
         self._model: Any = None
+        self._pothole_model: Any = None
+        self._pothole_class_names: dict[int, str] = {}
         self._status: str = "not_configured"
         self._error_message: str | None = None
         self._device: str = "cpu"
@@ -149,6 +187,43 @@ class RoadDamageDetector:
                 self._active_tracker_conf = None
                 self._tracker = None
 
+            # Optional companion pothole specialist model (e.g. Samdutse/pothole-yolov8)
+            next_pothole_model: Any = None
+            next_pothole_names: dict[int, str] = {}
+            pothole_path = self.settings.resolved_pothole_model_path
+            if next_status == "loaded" and pothole_path.exists():
+                try:
+                    from ultralytics import YOLO
+
+                    pm = YOLO(str(pothole_path))
+                    p_raw = getattr(pm, "names", {})
+                    if isinstance(p_raw, list):
+                        p_names = {idx: str(name) for idx, name in enumerate(p_raw)}
+                    elif isinstance(p_raw, dict):
+                        p_names = {int(k): str(v) for k, v in p_raw.items()}
+                    else:
+                        p_names = {}
+                    if any("pothole" in v.strip().lower() for v in p_names.values()):
+                        next_pothole_model = pm
+                        next_pothole_names = p_names
+                        logger.info(
+                            "Loaded companion pothole specialist model %s with classes: %s",
+                            pothole_path.name,
+                            ", ".join(p_names.values()),
+                        )
+                    else:
+                        logger.warning(
+                            "Skipped companion model %s: no pothole class found (%s).",
+                            pothole_path.name,
+                            p_names,
+                        )
+                except Exception:
+                    logger.exception("Failed to load companion pothole model %s", pothole_path)
+
+            with self._state_lock:
+                self._pothole_model = next_pothole_model
+                self._pothole_class_names = next_pothole_names
+
             return self.get_status()
 
     @property
@@ -158,6 +233,10 @@ class RoadDamageDetector:
 
     @property
     def checkpoint_filename(self) -> str:
+        with self._state_lock:
+            has_specialist = self._pothole_model is not None
+        if has_specialist:
+            return "YOLO11n + YOLOv8s Pothole · RDD2022"
         return "YOLO11n · RDD2022"
 
     def get_status(self) -> dict[str, Any]:
@@ -255,10 +334,16 @@ class RoadDamageDetector:
         with self._inference_lock:
             with self._state_lock:
                 model = self._model
+                pothole_model = self._pothole_model
+                pothole_class_names = dict(self._pothole_class_names)
                 raw_device = getattr(self, "_raw_device", "cpu")
                 class_names = dict(self._class_names)
             if model is None:
                 raise ModelNotReadyError("The detection engine is temporarily unavailable. Please try again.")
+
+            frame_h, frame_w = frame.shape[:2]
+            frame_area = float(max(1, frame_h * frame_w))
+            max_pothole_ratio = float(getattr(self.settings, "max_pothole_area_ratio", 0.18))
 
             start_t = time.perf_counter()
             results = model.predict(
@@ -268,22 +353,80 @@ class RoadDamageDetector:
                 device=raw_device,
                 verbose=False,
             )
+
+            merged: list[tuple[list[float], float, int, str]] = []
+            if results:
+                boxes = getattr(results[0], "boxes", None)
+                if boxes is not None and len(boxes) > 0:
+                    b_np = boxes.cpu().numpy()
+                    for coords, conf, cls_id in zip(
+                        b_np.xyxy.tolist(),
+                        b_np.conf.tolist(),
+                        b_np.cls.astype(int).tolist(),
+                    ):
+                        cls_name = class_names.get(int(cls_id), str(cls_id))
+                        merged.append(([float(x) for x in coords], float(conf), int(cls_id), cls_name))
+
+            # Run optional companion pothole specialist model (catches top-down / muddy potholes
+            # missed by paved-asphalt RDD2022 checkpoints) and merge via class-aware NMS.
+            if pothole_model is not None:
+                pothole_cls_id = next(
+                    (
+                        idx
+                        for idx, name in class_names.items()
+                        if name.strip().lower() in {"d40", "pothole", "potholes"}
+                    ),
+                    3,
+                )
+                pothole_cls_name = class_names.get(pothole_cls_id, "D40")
+                p_results = pothole_model.predict(
+                    source=frame,
+                    conf=confidence_threshold,
+                    imgsz=image_size,
+                    device=raw_device,
+                    verbose=False,
+                )
+                if p_results:
+                    p_boxes = getattr(p_results[0], "boxes", None)
+                    if p_boxes is not None and len(p_boxes) > 0:
+                        pb_np = p_boxes.cpu().numpy()
+                        for coords, conf, cls_id in zip(
+                            pb_np.xyxy.tolist(),
+                            pb_np.conf.tolist(),
+                            pb_np.cls.astype(int).tolist(),
+                        ):
+                            raw_label = pothole_class_names.get(int(cls_id), "").strip().lower()
+                            if "pothole" not in raw_label:
+                                continue
+                            x1, y1, x2, y2 = (float(coords[0]), float(coords[1]), float(coords[2]), float(coords[3]))
+                            area_ratio = (max(0.0, x2 - x1) * max(0.0, y2 - y1)) / frame_area
+                            if area_ratio > max_pothole_ratio:
+                                continue
+                            merged.append(([x1, y1, x2, y2], float(conf), int(pothole_cls_id), pothole_cls_name))
+
             inference_elapsed = time.perf_counter() - start_t
 
-            if not results:
+            if not merged:
                 return [], inference_elapsed
 
-            result = results[0]
-            boxes = getattr(result, "boxes", None)
-            if boxes is None or len(boxes) == 0:
-                return [], inference_elapsed
+            merged = _merge_with_nms(merged, iou_threshold=0.45)
 
-            boxes_cpu_np = boxes.cpu().numpy()
-            xyxy_list = boxes_cpu_np.xyxy.tolist()
-            conf_list = boxes_cpu_np.conf.tolist()
-            cls_list = boxes_cpu_np.cls.astype(int).tolist()
+            xyxy_list = [m[0] for m in merged]
+            conf_list = [m[1] for m in merged]
+            cls_list = [m[2] for m in merged]
+            cls_name_list = [m[3] for m in merged]
 
-            # Associate persistent IDs via BoT-SORT/ByteTrack WITHOUT letting tracker suppress valid boxes.
+            # Build a native Ultralytics Boxes object so BoT-SORT / ByteTrack associates IDs
+            # cleanly across the merged dual-model detections without dropping valid boxes.
+            import torch
+            from ultralytics.engine.results import Boxes
+
+            tensor_rows = [
+                [coords[0], coords[1], coords[2], coords[3], conf, float(cls_id)]
+                for coords, conf, cls_id in zip(xyxy_list, conf_list, cls_list)
+            ]
+            boxes_cpu_np = Boxes(torch.tensor(tensor_rows, dtype=torch.float32), (frame_h, frame_w)).cpu().numpy()
+
             id_by_det_idx: dict[int, int] = {}
             tracker = getattr(self, "_tracker", None)
             tracker_conf = getattr(self, "_active_tracker_conf", None)
@@ -317,8 +460,9 @@ class RoadDamageDetector:
                     logger.warning("Tracker update skipped on frame due to error: %s", exc)
 
             predictions: list[DetectionPrediction] = []
-            for idx, (coords, conf, cls_id) in enumerate(zip(xyxy_list, conf_list, cls_list)):
-                class_name = class_names.get(int(cls_id), str(cls_id))
+            for idx, (coords, conf, cls_id, class_name) in enumerate(
+                zip(xyxy_list, conf_list, cls_list, cls_name_list)
+            ):
                 predictions.append(
                     DetectionPrediction(
                         class_id=int(cls_id),

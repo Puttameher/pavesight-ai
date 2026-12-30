@@ -236,6 +236,53 @@ def _open_capture(source: str, source_type: str, settings: Settings) -> cv2.Vide
     return cv2.VideoCapture(source)
 
 
+def _open_ffmpeg_frame_pipe(
+    source: str,
+    *,
+    sample_fps: float,
+    out_w: int,
+    out_h: int,
+) -> Any | None:
+    """Spawn ffmpeg to decode, sample, and downscale an uploaded video in fast C/SIMD code."""
+    import shutil
+    import subprocess
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return None
+    cmd = [
+        ffmpeg,
+        "-loglevel",
+        "error",
+        "-i",
+        source,
+        "-vf",
+        f"fps={sample_fps:.4f},scale={out_w}:{out_h}:flags=fast_bilinear",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "bgr24",
+        "pipe:1",
+    ]
+    try:
+        return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=out_w * out_h * 3 * 2)
+    except Exception as exc:
+        logger.debug("ffmpeg pipe unavailable, falling back to OpenCV capture: %s", exc)
+        return None
+
+
+def _read_exact(stream: Any, size: int) -> bytes:
+    chunks: list[bytes] = []
+    remaining = size
+    while remaining > 0:
+        chunk = stream.read(remaining)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
 def process_video_inspection(
     *,
     inspection_id: str,
@@ -316,146 +363,200 @@ def process_video_inspection(
         output_fps = max(1.0, min(30.0, video_fps / frame_step if source_type == "upload" else frame_sample_fps))
         min_rtsp_interval = 1.0 / max(0.5, frame_sample_fps)
 
+        # Compute target even-dimensioned frame size (capped at 1280px) up front so
+        # ffmpeg can decode, sample, and downscale 4K uploads far faster than OpenCV grab().
+        target_w, target_h = video_width, video_height
+        ffmpeg_proc: Any | None = None
+        if source_type == "upload" and video_width > 0 and video_height > 0:
+            max_dim = max(video_width, video_height)
+            scale = min(1.0, 1280.0 / float(max_dim))
+            target_w = max(2, int(round(video_width * scale)) // 2 * 2)
+            target_h = max(2, int(round(video_height * scale)) // 2 * 2)
+            ffmpeg_proc = _open_ffmpeg_frame_pipe(
+                source,
+                sample_fps=output_fps,
+                out_w=target_w,
+                out_h=target_h,
+            )
+            if ffmpeg_proc is not None:
+                logger.info(
+                    "Using fast ffmpeg pipe for %s (%dx%d -> %dx%d @ %.2f fps)",
+                    safe_source,
+                    video_width,
+                    video_height,
+                    target_w,
+                    target_h,
+                    output_fps,
+                )
+                cap.release()
+                cap = None
+
         frame_index = -1
         last_rtsp_sample_time = 0.0
         consecutive_failures = 0
+        expected_bytes = target_w * target_h * 3
 
-        while not stop_event.is_set():
-            if source_type == "upload":
-                grabbed = cap.grab()
-                if not grabbed:
-                    break
-                frame_index += 1
-                if frame_index % frame_step != 0:
-                    continue
-                ok, frame = cap.retrieve()
-            else:
-                ok, frame = cap.read()
-                frame_index += 1
-
-            if not ok or frame is None or frame.size == 0:
-                consecutive_failures += 1
-                if source_type == "upload":
-                    if frames_processed == 0 and consecutive_failures >= 5:
-                        raise PublicPipelineError(f"Could not decode any valid frames from '{safe_source}'.")
-                    if consecutive_failures >= 20:
-                        logger.warning("Stopping upload inspection %s after 20 corrupt frames.", inspection_id)
+        try:
+            while not stop_event.is_set():
+                if ffmpeg_proc is not None and ffmpeg_proc.stdout is not None:
+                    raw_buf = _read_exact(ffmpeg_proc.stdout, expected_bytes)
+                    if len(raw_buf) < expected_bytes:
                         break
-                    continue
-                if consecutive_failures >= settings.rtsp_max_consecutive_failures:
-                    if frames_processed == 0:
-                        raise PublicPipelineError(
-                            f"Stream '{safe_source}' opened but delivered no readable frames."
-                        )
-                    raise PublicPipelineError(
-                        f"Lost connection to stream '{safe_source}' after repeated read failures."
-                    )
-                time.sleep(0.05)
-                continue
-
-            consecutive_failures = 0
-
-            if source_type == "rtsp":
-                now_mono = time.perf_counter()
-                if last_rtsp_sample_time > 0.0 and (now_mono - last_rtsp_sample_time) < min_rtsp_interval:
-                    continue
-                last_rtsp_sample_time = now_mono
-
-            h, w = frame.shape[:2]
-            max_dim = max(w, h)
-            if max_dim > 1280 or (w % 2 != 0) or (h % 2 != 0):
-                scale = min(1.0, 1280.0 / float(max_dim))
-                new_w = max(2, int(round(w * scale)) // 2 * 2)
-                new_h = max(2, int(round(h * scale)) // 2 * 2)
-                if new_w != w or new_h != h:
-                    frame = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
-                    h, w = new_h, new_w
-
-            if writer is None:
-                video_width, video_height = w, h
-                writer, output_codec = open_video_writer(output_path, output_fps, w, h)
-                database.update_inspection_metadata(
-                    inspection_id,
-                    video_width=w,
-                    video_height=h,
-                    output_codec=output_codec,
-                )
-
-            if source_type == "upload":
-                pos_msec = float(cap.get(cv2.CAP_PROP_POS_MSEC) or 0.0)
-                timestamp_seconds = (pos_msec / 1000.0) if pos_msec > 0 else (frame_index / video_fps)
-            else:
-                timestamp_seconds = max(0.0, time.perf_counter() - start_wall)
-            duration_seconds = max(duration_seconds, timestamp_seconds)
-
-            predictions, infer_elapsed = detector.detect_and_track(
-                frame,
-                confidence_threshold=confidence_threshold,
-                image_size=settings.inference_image_size,
-                tracker_config=tracker_config,
-            )
-
-            frames_processed += 1
-            total_inference_time += infer_elapsed
-            elapsed_wall = max(1e-6, time.perf_counter() - start_wall)
-            processing_fps = frames_processed / elapsed_wall
-            inference_fps = frames_processed / max(1e-6, total_inference_time)
-
-            for pred in predictions:
-                total_frame_detections += 1
-                if pred.track_id is None:
-                    untracked_frame_detections += 1
+                    frame = np.frombuffer(raw_buf, dtype=np.uint8).reshape((target_h, target_w, 3)).copy()
+                    ok = True
+                    frame_index = int(round((frames_processed / output_fps) * video_fps))
+                elif source_type == "upload":
+                    assert cap is not None
+                    grabbed = cap.grab()
+                    if not grabbed:
+                        break
+                    frame_index += 1
+                    if frame_index % frame_step != 0:
+                        continue
+                    ok, frame = cap.retrieve()
                 else:
-                    seen_track_ids.add(pred.track_id)
-                pending_detections.append(
-                    {
-                        "frame_number": frame_index,
-                        "timestamp_seconds": timestamp_seconds,
-                        "track_id": pred.track_id,
-                        "class_name": pred.class_name,
-                        "confidence": pred.confidence,
-                        "x1": pred.x1,
-                        "y1": pred.y1,
-                        "x2": pred.x2,
-                        "y2": pred.y2,
-                    }
+                    assert cap is not None
+                    ok, frame = cap.read()
+                    frame_index += 1
+
+                if not ok or frame is None or frame.size == 0:
+                    consecutive_failures += 1
+                    if source_type == "upload":
+                        if frames_processed == 0 and consecutive_failures >= 5:
+                            raise PublicPipelineError(f"Could not decode any valid frames from '{safe_source}'.")
+                        if consecutive_failures >= 20:
+                            logger.warning("Stopping upload inspection %s after 20 corrupt frames.", inspection_id)
+                            break
+                        continue
+                    if consecutive_failures >= settings.rtsp_max_consecutive_failures:
+                        if frames_processed == 0:
+                            raise PublicPipelineError(
+                                f"Stream '{safe_source}' opened but delivered no readable frames."
+                            )
+                        raise PublicPipelineError(
+                            f"Lost connection to stream '{safe_source}' after repeated read failures."
+                        )
+                    time.sleep(0.05)
+                    continue
+
+                consecutive_failures = 0
+
+                if source_type == "rtsp":
+                    now_mono = time.perf_counter()
+                    if last_rtsp_sample_time > 0.0 and (now_mono - last_rtsp_sample_time) < min_rtsp_interval:
+                        continue
+                    last_rtsp_sample_time = now_mono
+
+                h, w = frame.shape[:2]
+                max_dim = max(w, h)
+                if max_dim > 1280 or (w % 2 != 0) or (h % 2 != 0):
+                    scale = min(1.0, 1280.0 / float(max_dim))
+                    new_w = max(2, int(round(w * scale)) // 2 * 2)
+                    new_h = max(2, int(round(h * scale)) // 2 * 2)
+                    if new_w != w or new_h != h:
+                        frame = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
+                        h, w = new_h, new_w
+
+                if writer is None:
+                    video_width, video_height = w, h
+                    writer, output_codec = open_video_writer(output_path, output_fps, w, h)
+                    database.update_inspection_metadata(
+                        inspection_id,
+                        video_width=w,
+                        video_height=h,
+                        output_codec=output_codec,
+                    )
+
+                if ffmpeg_proc is not None:
+                    timestamp_seconds = frames_processed / output_fps
+                elif source_type == "upload" and cap is not None:
+                    pos_msec = float(cap.get(cv2.CAP_PROP_POS_MSEC) or 0.0)
+                    timestamp_seconds = (pos_msec / 1000.0) if pos_msec > 0 else (frame_index / video_fps)
+                else:
+                    timestamp_seconds = max(0.0, time.perf_counter() - start_wall)
+                duration_seconds = max(duration_seconds, timestamp_seconds)
+
+                predictions, infer_elapsed = detector.detect_and_track(
+                    frame,
+                    confidence_threshold=confidence_threshold,
+                    image_size=settings.inference_image_size,
+                    tracker_config=tracker_config,
                 )
 
-            annotated = annotate_frame(
-                frame,
-                predictions,
-                frame_number=frame_index,
-                timestamp_seconds=timestamp_seconds,
-                processing_fps=processing_fps,
-            )
+                frames_processed += 1
+                total_inference_time += infer_elapsed
+                elapsed_wall = max(1e-6, time.perf_counter() - start_wall)
+                processing_fps = frames_processed / elapsed_wall
+                inference_fps = frames_processed / max(1e-6, total_inference_time)
 
-            if annotated.shape[1] != video_width or annotated.shape[0] != video_height:
-                annotated = cv2.resize(annotated, (video_width, video_height), interpolation=cv2.INTER_AREA)
+                for pred in predictions:
+                    total_frame_detections += 1
+                    if pred.track_id is None:
+                        untracked_frame_detections += 1
+                    else:
+                        seen_track_ids.add(pred.track_id)
+                    pending_detections.append(
+                        {
+                            "frame_number": frame_index,
+                            "timestamp_seconds": timestamp_seconds,
+                            "track_id": pred.track_id,
+                            "class_name": pred.class_name,
+                            "confidence": pred.confidence,
+                            "x1": pred.x1,
+                            "y1": pred.y1,
+                            "x2": pred.x2,
+                            "y2": pred.y2,
+                        }
+                    )
 
-            writer.write(annotated)
-            preview_frame = annotated
-            if annotated.shape[1] > 960:
-                preview_h = max(2, int(round(annotated.shape[0] * (960.0 / float(annotated.shape[1])))))
-                preview_frame = cv2.resize(annotated, (960, preview_h), interpolation=cv2.INTER_AREA)
-            jpeg_bytes = encode_jpeg(preview_frame, quality=min(settings.jpeg_preview_quality, 72))
-            if jpeg_bytes is not None:
-                on_frame(jpeg_bytes, processing_fps)
-
-            if len(pending_detections) >= 25 or (time.perf_counter() - last_db_progress_update) >= 0.5:
-                if pending_detections:
-                    database.insert_detections_batch(inspection_id, pending_detections)
-                    pending_detections.clear()
-                database.update_inspection_progress(
-                    inspection_id,
-                    duration_seconds=duration_seconds if source_type == "upload" else elapsed_wall,
-                    frames_processed=frames_processed,
+                annotated = annotate_frame(
+                    frame,
+                    predictions,
+                    frame_number=frame_index,
+                    timestamp_seconds=timestamp_seconds,
                     processing_fps=processing_fps,
-                    inference_fps=inference_fps,
-                    total_frame_detections=total_frame_detections,
-                    unique_tracked_objects=len(seen_track_ids),
-                    untracked_frame_detections=untracked_frame_detections,
                 )
-                last_db_progress_update = time.perf_counter()
+
+                if annotated.shape[1] != video_width or annotated.shape[0] != video_height:
+                    annotated = cv2.resize(annotated, (video_width, video_height), interpolation=cv2.INTER_AREA)
+
+                writer.write(annotated)
+                preview_frame = annotated
+                if annotated.shape[1] > 960:
+                    preview_h = max(2, int(round(annotated.shape[0] * (960.0 / float(annotated.shape[1])))))
+                    preview_frame = cv2.resize(annotated, (960, preview_h), interpolation=cv2.INTER_AREA)
+                jpeg_bytes = encode_jpeg(preview_frame, quality=min(settings.jpeg_preview_quality, 72))
+                if jpeg_bytes is not None:
+                    on_frame(jpeg_bytes, processing_fps)
+
+                if len(pending_detections) >= 25 or (time.perf_counter() - last_db_progress_update) >= 1.0:
+                    if pending_detections:
+                        database.insert_detections_batch(inspection_id, pending_detections)
+                        pending_detections.clear()
+                    database.update_inspection_progress(
+                        inspection_id,
+                        duration_seconds=duration_seconds if source_type == "upload" else elapsed_wall,
+                        frames_processed=frames_processed,
+                        processing_fps=processing_fps,
+                        inference_fps=inference_fps,
+                        total_frame_detections=total_frame_detections,
+                        unique_tracked_objects=len(seen_track_ids),
+                        untracked_frame_detections=untracked_frame_detections,
+                    )
+                    last_db_progress_update = time.perf_counter()
+        finally:
+            if ffmpeg_proc is not None:
+                try:
+                    if ffmpeg_proc.stdout is not None:
+                        ffmpeg_proc.stdout.close()
+                    if ffmpeg_proc.poll() is None:
+                        ffmpeg_proc.terminate()
+                        ffmpeg_proc.wait(timeout=3.0)
+                except Exception:
+                    try:
+                        ffmpeg_proc.kill()
+                    except Exception:
+                        pass
 
         if stop_event.is_set():
             final_status = "stopped"

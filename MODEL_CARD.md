@@ -4,11 +4,13 @@
 - **Intended role:** Inspection-assistance object detection for aerial (drone) and forward-facing road footage.
 - **Not intended for:** Autonomous road-engineering decisions, safety certifications, or generic object detection.
 - **Default checkpoint path:** `backend/models/best.pt` (configurable via `MODEL_PATH` in `backend/.env`).
-- **Active local checkpoint (installed & checksum-verified locally; gitignored):**
-  - **Source:** [`Solenvo/yolo11n-rdd2022`](https://huggingface.co/Solenvo/yolo11n-rdd2022) (`yolo11n-rdd2022.pt`, 5,517,241 bytes)
-  - **SHA-256:** `d262ea5c4f834cc39e3fcaf6c63b5c00012aa69b48b1f2b5d4fcef561162a598` (verified against upstream `SHA256SUMS.txt`)
-  - **License:** `AGPL-3.0` (matches Ultralytics YOLO; verify license obligations before redistributing weights or commercial deployment).
-  - **Note:** Weights are excluded from git (`backend/models/*.pt` in `.gitignore`). Download directly from Hugging Face into `backend/models/best.pt` when cloning on a new machine.
+- **Active local checkpoint(s) (installed & checksum-verified locally; gitignored):**
+  - **Primary (multi-class road damage):** [`Solenvo/yolo11n-rdd2022`](https://huggingface.co/Solenvo/yolo11n-rdd2022) (`yolo11n-rdd2022.pt`, 5,517,241 bytes, `AGPL-3.0`) → `backend/models/best.pt`
+    - **SHA-256:** `d262ea5c4f834cc39e3fcaf6c63b5c00012aa69b48b1f2b5d4fcef561162a598` (verified against upstream `SHA256SUMS.txt`)
+  - **Companion specialist (potholes):** [`Samdutse/pothole-yolov8`](https://huggingface.co/Samdutse/pothole-yolov8) (`best.pt`, `yolov8s`, 22,519,594 bytes, upstream model card lists no explicit SPDX license — verify before commercial redistribution) → `backend/models/pothole.pt`
+    - **SHA-256:** `1067a09d37e4e9081164e6d6da337ad66d8ec7a884a6a194e58703beee804aa2`
+    - **Why added:** Paved-asphalt RDD2022 multi-class models (`Solenvo/yolo11n-rdd2022`, `dronefreak/rdd2022-yolov8s`, `dronefreak/rdd2022-yolo26s`, `rezzzq/yolo12s-road-damage-rdd2022`, `Logesshhh/rdd2022_multiclass`) scored `0` potholes on top-down muddy dirt-track test footage (`19409613-uhd_3840_2160_30fps.mp4`). `Samdutse/pothole-yolov8` detected `10` water-filled road potholes across 6 sampled frames (with `MAX_POTHOLE_AREA_RATIO=0.18` filtering giant background/swamp boxes). Detections are merged with `D40` (`Pothole`) using class-aware IoU NMS (`0.45`).
+  - **Note:** Weights are excluded from git (`backend/models/*.pt` in `.gitignore`). `backend/Dockerfile` downloads and SHA-256-verifies both when built with `--build-arg DOWNLOAD_PRETRAINED_WEIGHTS=true`.
 
 ## Architecture & Inference Stack
 - **Model family:** Ultralytics YOLO11n (`ultralytics==8.4.265`, PyTorch `2.16.0+cpu` in this local environment).

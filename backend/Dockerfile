@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PORT=8000 \
     MODEL_PATH=/app/models/best.pt \
+    POTHOLE_MODEL_PATH=/app/models/pothole.pt \
     STORAGE_DIR=/app/storage \
     DATABASE_PATH=/app/storage/pavesight.db
 

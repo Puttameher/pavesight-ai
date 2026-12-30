@@ -64,6 +64,8 @@ class RoadDamageDetector:
         self._cuda_available: bool = False
         self._class_names: dict[int, str] = {}
         self._active_tracker_resolved: str | None = None
+        self._active_tracker_conf: float | None = None
+        self._tracker: Any = None
 
         self.load()
 
@@ -144,6 +146,8 @@ class RoadDamageDetector:
                 self._status = next_status
                 self._error_message = next_error
                 self._active_tracker_resolved = None
+                self._active_tracker_conf = None
+                self._tracker = None
 
             return self.get_status()
 
@@ -203,12 +207,37 @@ class RoadDamageDetector:
         message = error_message or "The detection engine is currently unavailable. Please try again later."
         raise ModelNotReadyError(message, error_code=code)
 
+    def _build_tracker(self, tracker_config: str, confidence_threshold: float) -> Any:
+        """Instantiate an Ultralytics BoT-SORT/ByteTrack tracker directly from YAML config."""
+        import yaml
+        from ultralytics.trackers import BOTSORT, BYTETracker
+        from ultralytics.utils import IterableSimpleNamespace
+        from ultralytics.utils.checks import check_yaml
+
+        cfg_path = check_yaml(tracker_config)
+        with open(cfg_path, "r", encoding="utf-8") as fh:
+            raw_cfg = yaml.safe_load(fh) or {}
+
+        # Ensure tracker thresholds never silently hide detections already accepted by conf.
+        safe_conf = float(max(0.05, min(0.95, confidence_threshold)))
+        raw_cfg["track_high_thresh"] = min(float(raw_cfg.get("track_high_thresh", 0.25)), max(0.15, safe_conf))
+        raw_cfg["new_track_thresh"] = min(float(raw_cfg.get("new_track_thresh", 0.25)), max(0.15, safe_conf))
+        raw_cfg["track_low_thresh"] = min(float(raw_cfg.get("track_low_thresh", 0.10)), raw_cfg["track_high_thresh"])
+
+        args = IterableSimpleNamespace(**raw_cfg)
+        tracker_type = str(raw_cfg.get("tracker_type", "botsort")).lower()
+        if tracker_type == "bytetrack":
+            return BYTETracker(args)
+        return BOTSORT(args)
+
     def reset_tracker(self) -> None:
         """Clear tracker state between inspections so IDs never bleed over."""
         with self._inference_lock:
+            self._tracker = None
+            self._active_tracker_resolved = None
+            self._active_tracker_conf = None
             if self._model is not None:
                 cleared = reset_ultralytics_tracker_state(self._model)
-                self._active_tracker_resolved = None
                 if cleared:
                     logger.debug("Reset %d tracker instance(s) before new inspection.", cleared)
 
@@ -220,7 +249,7 @@ class RoadDamageDetector:
         image_size: int,
         tracker_config: str,
     ) -> tuple[list[DetectionPrediction], float]:
-        """Run YOLO detection + BoT-SORT/ByteTrack tracking on a single BGR frame."""
+        """Run YOLO detection and associate persistent track IDs without dropping detections."""
         self.ensure_ready()
 
         with self._inference_lock:
@@ -231,21 +260,15 @@ class RoadDamageDetector:
             if model is None:
                 raise ModelNotReadyError("The detection engine is temporarily unavailable. Please try again.")
 
-            if self._active_tracker_resolved is not None and self._active_tracker_resolved != tracker_config:
-                reset_ultralytics_tracker_state(model)
-
             start_t = time.perf_counter()
-            results = model.track(
+            results = model.predict(
                 source=frame,
-                persist=True,
-                tracker=tracker_config,
                 conf=confidence_threshold,
                 imgsz=image_size,
                 device=raw_device,
                 verbose=False,
             )
             inference_elapsed = time.perf_counter() - start_t
-            self._active_tracker_resolved = tracker_config
 
             if not results:
                 return [], inference_elapsed
@@ -255,17 +278,46 @@ class RoadDamageDetector:
             if boxes is None or len(boxes) == 0:
                 return [], inference_elapsed
 
-            xyxy_list = boxes.xyxy.cpu().numpy().tolist()
-            conf_list = boxes.conf.cpu().numpy().tolist()
-            cls_list = boxes.cls.int().cpu().numpy().tolist()
+            boxes_cpu_np = boxes.cpu().numpy()
+            xyxy_list = boxes_cpu_np.xyxy.tolist()
+            conf_list = boxes_cpu_np.conf.tolist()
+            cls_list = boxes_cpu_np.cls.astype(int).tolist()
 
-            if getattr(boxes, "id", None) is not None:
-                id_list: list[int | None] = [int(v) for v in boxes.id.int().cpu().numpy().tolist()]
-            else:
-                id_list = [None] * len(xyxy_list)
+            # Associate persistent IDs via BoT-SORT/ByteTrack WITHOUT letting tracker suppress valid boxes.
+            id_by_det_idx: dict[int, int] = {}
+            tracker = getattr(self, "_tracker", None)
+            tracker_conf = getattr(self, "_active_tracker_conf", None)
+            if (
+                tracker is None
+                or self._active_tracker_resolved != tracker_config
+                or tracker_conf != confidence_threshold
+            ):
+                try:
+                    tracker = self._build_tracker(tracker_config, confidence_threshold)
+                    self._tracker = tracker
+                    self._active_tracker_resolved = tracker_config
+                    self._active_tracker_conf = confidence_threshold
+                except Exception as exc:
+                    logger.warning("Failed to initialize tracker '%s': %s", tracker_config, exc)
+                    tracker = None
+                    self._tracker = None
+
+            if tracker is not None:
+                try:
+                    tracks = tracker.update(boxes_cpu_np, frame)
+                    if tracks is not None and len(tracks) > 0:
+                        for row in tracks:
+                            # Ultralytics tracker rows: [x1, y1, x2, y2, track_id, conf, cls, det_idx]
+                            if len(row) >= 8:
+                                det_idx = int(row[-1])
+                                tid = int(row[4])
+                                if 0 <= det_idx < len(xyxy_list):
+                                    id_by_det_idx[det_idx] = tid
+                except Exception as exc:
+                    logger.warning("Tracker update skipped on frame due to error: %s", exc)
 
             predictions: list[DetectionPrediction] = []
-            for coords, conf, cls_id, track_id in zip(xyxy_list, conf_list, cls_list, id_list):
+            for idx, (coords, conf, cls_id) in enumerate(zip(xyxy_list, conf_list, cls_list)):
                 class_name = class_names.get(int(cls_id), str(cls_id))
                 predictions.append(
                     DetectionPrediction(
@@ -277,7 +329,7 @@ class RoadDamageDetector:
                         y1=float(coords[1]),
                         x2=float(coords[2]),
                         y2=float(coords[3]),
-                        track_id=track_id,
+                        track_id=id_by_det_idx.get(idx),
                     )
                 )
 

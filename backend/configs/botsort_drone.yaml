@@ -10,11 +10,11 @@
 # on representative drone video clips.
 
 tracker_type: botsort
-track_high_thresh: 0.30
+track_high_thresh: 0.20
 track_low_thresh: 0.10
-new_track_thresh: 0.35
-track_buffer: 30
-match_thresh: 0.80
+new_track_thresh: 0.22
+track_buffer: 45
+match_thresh: 0.85
 fuse_score: True
 
 # BoT-SORT specific settings

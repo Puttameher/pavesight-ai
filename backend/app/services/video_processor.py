@@ -71,7 +71,8 @@ def annotate_frame(
         cv2.rectangle(annotated, (x1, y1), (x2, y2), color, thickness)
 
         track_part = f" #{pred.track_id}" if pred.track_id is not None else ""
-        label = f"{pred.class_name}{track_part} {pred.confidence * 100:.0f}%"
+        friendly = (pred.display_name or pred.class_name).strip()
+        label = f"{friendly}{track_part}  {pred.confidence * 100:.0f}%"
 
         font = cv2.FONT_HERSHEY_SIMPLEX
         text_size, baseline = cv2.getTextSize(label, font, scale_base, max(1, thickness - 1))
@@ -97,11 +98,11 @@ def annotate_frame(
             cv2.LINE_AA,
         )
 
-    # Compact telemetry overlay strip in top-left corner.
-    hud_text = (
-        f"PaveSight AI  |  F:{frame_number}  |  T:{timestamp_seconds:.1f}s  "
-        f"|  Det:{len(predictions)}  |  {processing_fps:.1f} FPS"
-    )
+    # Compact plain-English overlay strip in top-left corner.
+    mins = int(max(0.0, timestamp_seconds) // 60)
+    secs = max(0.0, timestamp_seconds) % 60
+    issue_word = "issue" if len(predictions) == 1 else "issues"
+    hud_text = f"PaveSight AI  |  {mins:02d}:{secs:04.1f}  |  {len(predictions)} {issue_word}"
     font = cv2.FONT_HERSHEY_SIMPLEX
     hud_scale = max(0.42, min(0.62, width / 1800.0))
     (tw, th), tb = cv2.getTextSize(hud_text, font, hud_scale, 1)
@@ -189,6 +190,8 @@ def _transcode_h264_faststart(output_path: Path, current_codec: str | None) -> t
                 "-y",
                 "-i",
                 str(output_path),
+                "-vf",
+                "scale=trunc(iw/2)*2:trunc(ih/2)*2",
                 "-c:v",
                 "libx264",
                 "-preset",
@@ -201,12 +204,14 @@ def _transcode_h264_faststart(output_path: Path, current_codec: str | None) -> t
                 "+faststart",
                 str(tmp_path),
             ]
-        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=False)
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300, check=False)
         if res.returncode == 0 and tmp_path.exists() and tmp_path.stat().st_size > 0:
             tmp_path.replace(output_path)
             return "avc1", True
+        err_tail = (res.stderr or b"").decode("utf-8", errors="ignore")[-300:]
+        logger.warning("ffmpeg transcode exited with %s: %s", res.returncode, err_tail)
     except Exception as exc:
-        logger.debug("ffmpeg faststart transcode skipped: %s", exc)
+        logger.warning("ffmpeg faststart transcode skipped: %s", exc)
     finally:
         if tmp_path.exists():
             try:
@@ -331,10 +336,10 @@ def process_video_inspection(
             if not ok or frame is None or frame.size == 0:
                 consecutive_failures += 1
                 if source_type == "upload":
-                    if frames_processed == 0 and consecutive_failures >= 3:
+                    if frames_processed == 0 and consecutive_failures >= 5:
                         raise PublicPipelineError(f"Could not decode any valid frames from '{safe_source}'.")
-                    if consecutive_failures >= 10:
-                        logger.warning("Stopping upload inspection %s after 10 corrupt frames.", inspection_id)
+                    if consecutive_failures >= 20:
+                        logger.warning("Stopping upload inspection %s after 20 corrupt frames.", inspection_id)
                         break
                     continue
                 if consecutive_failures >= settings.rtsp_max_consecutive_failures:
@@ -357,6 +362,15 @@ def process_video_inspection(
                 last_rtsp_sample_time = now_mono
 
             h, w = frame.shape[:2]
+            max_dim = max(w, h)
+            if max_dim > 1280 or (w % 2 != 0) or (h % 2 != 0):
+                scale = min(1.0, 1280.0 / float(max_dim))
+                new_w = max(2, int(round(w * scale)) // 2 * 2)
+                new_h = max(2, int(round(h * scale)) // 2 * 2)
+                if new_w != w or new_h != h:
+                    frame = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
+                    h, w = new_h, new_w
+
             if writer is None:
                 video_width, video_height = w, h
                 writer, output_codec = open_video_writer(output_path, output_fps, w, h)

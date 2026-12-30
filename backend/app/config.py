@@ -93,7 +93,7 @@ class Settings(BaseSettings):
 
     # Model & computer-vision defaults (PRD Section 10)
     model_path: str = Field(default="backend/models/best.pt", alias="MODEL_PATH")
-    confidence_threshold: float = Field(default=0.35, ge=0.05, le=0.95, alias="CONFIDENCE_THRESHOLD")
+    confidence_threshold: float = Field(default=0.25, ge=0.05, le=0.95, alias="CONFIDENCE_THRESHOLD")
     inference_image_size: int = Field(default=640, ge=160, le=1920, alias="INFERENCE_IMAGE_SIZE")
     frame_sample_fps: float = Field(default=5.0, ge=0.5, le=30.0, alias="FRAME_SAMPLE_FPS")
     tracker: str = Field(default="botsort.yaml", alias="TRACKER")

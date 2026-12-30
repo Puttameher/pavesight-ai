@@ -67,7 +67,7 @@ export function InspectionTable({
                 <th className="px-3 py-2 font-medium">Source</th>
                 <th className="px-3 py-2 font-medium">Status</th>
                 <th className="px-3 py-2 text-right font-medium">Duration</th>
-                <th className="px-3 py-2 text-right font-medium">Unique / Frame</th>
+                <th className="px-3 py-2 text-right font-medium">Issues Found</th>
                 <th className="py-2 pr-4 pl-3 text-right font-medium">Actions</th>
               </tr>
             </thead>
@@ -109,7 +109,7 @@ export function InspectionTable({
                           {item.source_name}
                         </span>
                         <span className="hidden shrink-0 rounded-[2px] border border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-1.5 py-px font-mono text-[9.5px] text-[var(--ps-ink-muted)] sm:inline">
-                          {item.source_type === 'rtsp' ? 'RTSP' : 'FILE'} · {item.id.slice(0, 6)}
+                          {item.source_type === 'rtsp' ? 'RTSP' : 'VIDEO'}
                         </span>
                       </div>
                     </td>
@@ -124,13 +124,15 @@ export function InspectionTable({
 
                     <td
                       className="px-3 py-2 text-right font-mono whitespace-nowrap tabular-nums"
-                      title={`${formatInteger(item.unique_tracked_objects)} unique tracked objects (${formatInteger(item.total_frame_detections)} frame detections)`}
+                      title={`${formatInteger(item.unique_tracked_objects)} unique tracked objects (${formatInteger(item.total_frame_detections)} total detections across frames)`}
                     >
                       <span className="text-[12.5px] font-semibold text-[var(--ps-cobalt-ink)]">
-                        {formatInteger(item.unique_tracked_objects)}
+                        {item.unique_tracked_objects > 0
+                          ? formatInteger(item.unique_tracked_objects)
+                          : formatInteger(item.total_frame_detections)}
                       </span>
-                      <span className="ml-1 text-[10.5px] text-[var(--ps-ink-muted)]">
-                        / {formatInteger(item.total_frame_detections)}
+                      <span className="ml-1 text-[10px] text-[var(--ps-ink-muted)]">
+                        {item.unique_tracked_objects > 0 ? 'tracked' : 'boxes'}
                       </span>
                     </td>
 

@@ -422,6 +422,79 @@ html[data-theme="dark"] {
   );
 }
 
+/* Active video-processing scanning laser & reticle grid (shown ONLY while queued/processing) */
+@keyframes ps-active-scan {
+  0% {
+    transform: translate3d(0, -10%, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 108%, 0);
+    opacity: 0;
+  }
+}
+
+.ps-active-scan-beam {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: ps-active-scan 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.ps-active-scan-beam::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #6b85ff 18%,
+    #9db2ff 50%,
+    #6b85ff 82%,
+    transparent 100%
+  );
+  box-shadow: 0 0 18px 3px rgba(107, 133, 255, 0.72), 0 0 42px 8px rgba(0, 0, 242, 0.38);
+}
+
+.ps-active-scan-beam::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -72px;
+  height: 72px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(107, 133, 255, 0.08) 55%,
+    rgba(107, 133, 255, 0.28) 100%
+  );
+}
+
+.ps-active-scan-grid {
+  background-image:
+    linear-gradient(to right, rgba(125, 150, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(125, 150, 255, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-active-scan-beam {
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
 @keyframes ps-ken-burns {
   0% {
     transform: scale(1.02) translate3d(0%, 0%, 0);

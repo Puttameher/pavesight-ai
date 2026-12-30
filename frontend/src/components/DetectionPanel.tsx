@@ -58,19 +58,21 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
               // Log
             </span>
             <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
-              Damage Summary
+              Issues Found
             </h2>
           </div>
           {inspection && (
             <span className="tag-boxed tag-boxed-cobalt tabular-nums">
-              {formatInteger(inspection.unique_tracked_objects)} unique
+              {inspection.unique_tracked_objects > 0
+                ? `${formatInteger(inspection.unique_tracked_objects)} tracked`
+                : `${formatInteger(inspection.total_frame_detections)} boxes`}
             </span>
           )}
         </div>
         <p className="mt-1 font-mono text-[10.5px] text-[var(--ps-ink-muted)]">
           {inspection
-            ? `Unique tracks vs. frame hits · ${inspection.source_name}`
-            : 'Detectable pavement damage classes.'}
+            ? `Unique tracked defects & total detections · ${inspection.source_name}`
+            : 'Automatically scans for potholes and cracks.'}
         </p>
       </div>
 
@@ -159,10 +161,9 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
                       }}
                     />
                   </div>
-                  {untrackedCount > 0 && (
-                    <p className="font-mono text-[10px] text-[var(--ps-warn)] tabular-nums">
-                      {formatInteger(untrackedCount)} untracked frame hit
-                      {untrackedCount === 1 ? '' : 's'}
+                  {untrackedCount > 0 && uniqueCount === 0 && (
+                    <p className="font-mono text-[10px] text-[var(--ps-ink-muted)] tabular-nums">
+                      {formatInteger(frameCount)} box detection{frameCount === 1 ? '' : 's'} shown in video
                     </p>
                   )}
                 </div>
@@ -170,14 +171,14 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
             })}
 
             {untrackedTotal > 0 && (
-              <div className="flex items-start gap-2 rounded-[2px] border border-[var(--ps-warn)]/35 bg-[var(--ps-warn-bg)] px-2.5 py-2 text-[11px] text-[var(--ps-warn)]">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div className="flex items-start gap-2 rounded-[2px] border border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-2.5 py-2 text-[11px] text-[var(--ps-ink-secondary)]">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ps-cobalt-ink)]" />
                 <span>
-                  <span className="font-mono font-semibold tabular-nums">
+                  All visible boxes are saved in the video & report.{' '}
+                  <span className="font-mono font-medium tabular-nums">
                     {formatInteger(untrackedTotal)}
                   </span>{' '}
-                  frame hit{untrackedTotal === 1 ? '' : 's'} lacked a track ID and are excluded from
-                  unique totals.
+                  appeared briefly without a repeat track ID.
                 </span>
               </div>
             )}

@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
+  ChevronDown,
+  ChevronUp,
   FileVideo,
   Lock,
   Radio,
   SlidersHorizontal,
+  Sparkles,
   Upload,
   X,
 } from 'lucide-react'
@@ -50,8 +53,9 @@ export function NewInspectionModal({
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [dragActive, setDragActive] = useState(false)
   const [rtspUrl, setRtspUrl] = useState('')
-  const [confidence, setConfidence] = useState<number>(model?.confidence_threshold ?? 0.35)
+  const [confidence, setConfidence] = useState<number>(model?.confidence_threshold ?? 0.25)
   const [sampleFps, setSampleFps] = useState<number>(model?.frame_sample_fps ?? 5)
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<{ message: string; code: string | null } | null>(null)
 
@@ -68,6 +72,7 @@ export function NewInspectionModal({
     setSelectedFile(null)
     setDragActive(false)
     setRtspUrl('')
+    setShowAdvanced(false)
     setError(null)
     if (model) {
       setConfidence(model.confidence_threshold)
@@ -211,10 +216,10 @@ export function NewInspectionModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 6 }}
             transition={SPRING_PANEL}
-            className="panel-dock w-full max-w-lg overflow-hidden"
+            className="panel-dock flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-[var(--ps-rule)] px-5 py-3.5">
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--ps-rule)] px-5 py-3.5">
               <div>
                 <p className="font-mono text-[9.5px] font-medium tracking-[0.11em] text-[var(--ps-cobalt-ink)] uppercase">
                   // Capture Setup
@@ -238,7 +243,7 @@ export function NewInspectionModal({
             </div>
 
             {/* Source segmented tabs */}
-            <div className="border-b border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-5 py-2.5">
+            <div className="shrink-0 border-b border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-5 py-2.5">
               <div className="grid grid-cols-2 gap-1 rounded-[2px] border border-[var(--ps-rule)] bg-[var(--ps-surface)] p-0.5">
                 <button
                   type="button"
@@ -289,7 +294,7 @@ export function NewInspectionModal({
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 bg-[var(--ps-surface)] p-5">
+            <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[var(--ps-surface)] p-5">
               {modelNotReady && (
                 <div className="flex items-start justify-between gap-3 rounded-[2px] border border-[var(--ps-rule)] border-l-[3px] border-l-[var(--ps-warn)] bg-[var(--ps-warn-bg)] px-3 py-2 text-[11.5px] text-[var(--ps-ink)]">
                   <div className="flex items-start gap-2">
@@ -371,7 +376,7 @@ export function NewInspectionModal({
                       <>
                         <Upload className="h-5 w-5 text-[var(--ps-cobalt-ink)]" />
                         <p className="mt-2 text-[12.5px] font-medium text-[var(--ps-ink)]">
-                          Drop drone video here or browse files
+                          Drop your road video here or browse files
                         </p>
                         <p className="mt-1 font-mono text-[10px] text-[var(--ps-ink-muted)] uppercase">
                           {allowedExtensions.join(', ')} · max {maxUploadMb} MB
@@ -386,7 +391,7 @@ export function NewInspectionModal({
                     htmlFor="modal-rtsp-url"
                     className="block font-mono text-[10px] font-medium tracking-[0.09em] text-[var(--ps-ink-secondary)] uppercase"
                   >
-                    RTSP stream URL
+                    Live camera URL (RTSP)
                   </label>
                   <input
                     id="modal-rtsp-url"
@@ -399,86 +404,134 @@ export function NewInspectionModal({
                   <p className="flex items-start gap-1.5 text-[11px] text-[var(--ps-ink-secondary)]">
                     <Lock className="mt-0.5 h-3 w-3 shrink-0 text-[var(--ps-cobalt-ink)]" />
                     <span>
-                      Embedded stream credentials are masked before saving to inspection history or
-                      reports.
+                      Stream passwords and tokens are automatically hidden before saving to history
+                      or reports.
                     </span>
                   </p>
                 </div>
               )}
 
-              {/* Inference parameters */}
-              <div className="panel-sheet-sunk p-3.5">
-                <div className="mb-3 flex items-center gap-1.5 font-mono text-[10px] font-medium tracking-[0.09em] text-[var(--ps-ink-secondary)] uppercase">
-                  <SlidersHorizontal className="h-3 w-3 text-[var(--ps-cobalt-ink)]" />
-                  <span>Inference parameters</span>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-[1fr_88px_1.45fr] sm:items-end">
-                  <div>
-                    <div className="flex items-center justify-between font-mono text-[10.5px]">
-                      <label htmlFor="modal-conf" className="text-[var(--ps-ink-secondary)]">
-                        Confidence
-                      </label>
-                      <span className="font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
-                        {confidence.toFixed(2)}
-                      </span>
-                    </div>
-                    <input
-                      id="modal-conf"
-                      type="range"
-                      min={0.05}
-                      max={0.95}
-                      step={0.05}
-                      value={confidence}
-                      onChange={(e) => setConfidence(Number(e.target.value))}
-                      className="range-cobalt mt-2.5 w-full"
-                    />
-                  </div>
+              {/* Automatic defaults + optional plain-English Advanced settings */}
+              <div className="panel-sheet-sunk overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((prev) => !prev)}
+                  aria-expanded={showAdvanced}
+                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--ps-cobalt-wash)]"
+                >
+                  <span className="flex items-center gap-2 text-[11.5px] font-medium text-[var(--ps-ink)]">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--ps-cobalt-ink)]" />
+                    <span>Automatic settings enabled</span>
+                    <span className="hidden text-[11px] font-normal text-[var(--ps-ink-muted)] sm:inline">
+                      · Recommended for most road videos
+                    </span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-medium tracking-[0.06em] text-[var(--ps-cobalt-ink)] uppercase">
+                    <SlidersHorizontal className="h-3 w-3" />
+                    {showAdvanced ? 'Hide' : 'Optional'}
+                    {showAdvanced ? (
+                      <ChevronUp className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    )}
+                  </span>
+                </button>
 
-                  <div>
-                    <label
-                      htmlFor="modal-sample-fps"
-                      className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
+                <AnimatePresence initial={false}>
+                  {showAdvanced && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                      className="overflow-hidden border-t border-[var(--ps-rule)]"
                     >
-                      Sample FPS
-                    </label>
-                    <input
-                      id="modal-sample-fps"
-                      type="number"
-                      min={0.5}
-                      max={30}
-                      step={0.5}
-                      value={sampleFps}
-                      onChange={(e) => {
-                        const raw = e.target.value
-                        if (!raw) return
-                        const next = Number(raw)
-                        if (!Number.isNaN(next)) setSampleFps(Math.max(0.5, Math.min(30, next)))
-                      }}
-                      className="mt-1 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 font-mono text-[12px] text-[var(--ps-ink)] tabular-nums transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
-                    />
-                  </div>
+                      <div className="space-y-3.5 p-3.5">
+                        <div>
+                          <div className="flex items-center justify-between text-[11.5px]">
+                            <label htmlFor="modal-conf" className="font-medium text-[var(--ps-ink)]">
+                              Detection sensitivity
+                            </label>
+                            <span className="font-mono text-[11px] font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
+                              {Math.round(confidence * 100)}% min match
+                            </span>
+                          </div>
+                          <input
+                            id="modal-conf"
+                            type="range"
+                            min={0.1}
+                            max={0.85}
+                            step={0.05}
+                            value={confidence}
+                            onChange={(e) => setConfidence(Number(e.target.value))}
+                            className="range-cobalt mt-2 w-full"
+                          />
+                          <p className="mt-1 text-[10.5px] text-[var(--ps-ink-muted)]">
+                            Lower values catch fainter potholes and cracks. Higher values show only
+                            very strong matches.
+                          </p>
+                        </div>
 
-                  <div>
-                    <label
-                      htmlFor="modal-tracker"
-                      className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
-                    >
-                      Tracker
-                    </label>
-                    <select
-                      id="modal-tracker"
-                      value={preferredTracker}
-                      onChange={(e) => onTrackerChange(e.target.value)}
-                      className="mt-1 h-8 w-full truncate rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 text-[11.5px] whitespace-nowrap text-[var(--ps-ink)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
-                    >
-                      {TRACKER_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="modal-sample-fps"
+                              className="block text-[11.5px] font-medium text-[var(--ps-ink)]"
+                            >
+                              Frames checked per second
+                            </label>
+                            <input
+                              id="modal-sample-fps"
+                              type="number"
+                              min={1}
+                              max={30}
+                              step={1}
+                              value={sampleFps}
+                              onChange={(e) => {
+                                const raw = e.target.value
+                                if (!raw) return
+                                const next = Number(raw)
+                                if (!Number.isNaN(next)) setSampleFps(Math.max(1, Math.min(30, next)))
+                              }}
+                              className="mt-1 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 font-mono text-[12px] text-[var(--ps-ink)] tabular-nums transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
+                            />
+                            <p className="mt-1 text-[10.5px] text-[var(--ps-ink-muted)]">
+                              Higher gives smoother playback but takes longer. Default: 5.
+                            </p>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="modal-tracker"
+                              className="block text-[11.5px] font-medium text-[var(--ps-ink)]"
+                            >
+                              Camera style
+                            </label>
+                            <select
+                              id="modal-tracker"
+                              value={preferredTracker}
+                              onChange={(e) => onTrackerChange(e.target.value)}
+                              className="mt-1 h-8 w-full truncate rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 text-[11.5px] whitespace-nowrap text-[var(--ps-ink)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
+                            >
+                              {TRACKER_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.value === 'bytetrack.yaml'
+                                    ? 'Steady dashcam (ByteTrack)'
+                                    : opt.value === 'botsort_drone.yaml'
+                                      ? 'Drone / aerial pan (BoT-SORT)'
+                                      : 'Moving camera (BoT-SORT)'}
+                                </option>
+                              ))}
+                            </select>
+                            <p className="mt-1 text-[10.5px] text-[var(--ps-ink-muted)]">
+                              Helps count each pothole once across frames.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
 
               {error && (
@@ -520,10 +573,10 @@ export function NewInspectionModal({
                 >
                   {submitting
                     ? tab === 'upload'
-                      ? 'Uploading...'
+                      ? 'Starting scan...'
                       : 'Connecting...'
                     : tab === 'upload'
-                      ? 'Start inspection'
+                      ? 'Scan video'
                       : 'Connect stream'}
                 </motion.button>
               </div>

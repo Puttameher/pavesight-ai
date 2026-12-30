@@ -125,7 +125,7 @@ export function getInspectionStatusLabel(status: InspectionStatus): string {
     case 'queued':
       return 'Queued'
     case 'processing':
-      return 'Processing'
+      return 'Scanning'
     case 'completed':
       return 'Completed'
     case 'stopped':

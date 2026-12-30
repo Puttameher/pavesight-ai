@@ -350,7 +350,11 @@ class PostgresDatabase:
             if status == "completed":
                 progress_percent = 100.0
             else:
-                progress_percent = round(min(100.0, (frames_processed / total_frames) * 100.0), 1)
+                video_fps_val = float(row["video_fps"] or 25.0)
+                sample_fps_val = float(row["frame_sample_fps"] or 5.0)
+                frame_step = max(1, int(round(video_fps_val / max(0.5, sample_fps_val))))
+                expected_sampled = max(1, (int(total_frames) + frame_step - 1) // frame_step)
+                progress_percent = round(min(99.0, (frames_processed / expected_sampled) * 100.0), 1)
 
         video_path = row["annotated_video_path"]
         video_available = bool(video_path and Path(str(video_path)).exists())

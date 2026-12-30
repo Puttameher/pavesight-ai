@@ -20,7 +20,6 @@ import {
 } from '../types'
 import {
   formatFileSize,
-  formatFps,
   formatInteger,
   formatPercent,
   getFileExtension,
@@ -256,7 +255,7 @@ export function VideoWorkspace({
         >
           <Upload className="h-3.5 w-3.5" />
           <span className="whitespace-nowrap">
-            {busyAction === 'upload' ? 'Uploading...' : 'Upload file'}
+            {busyAction === 'upload' ? 'Starting scan...' : 'Upload video'}
           </span>
         </button>
 
@@ -308,7 +307,7 @@ export function VideoWorkspace({
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Params</span>
+              <span className="hidden lg:inline">Settings</span>
               {showTuning ? (
                 <ChevronUp className="h-3.5 w-3.5" />
               ) : (
@@ -324,78 +323,80 @@ export function VideoWorkspace({
                   exit={{ opacity: 0, y: 6, scale: 0.98 }}
                   transition={SPRING_PANEL}
                   role="dialog"
-                  aria-label="Inference parameters"
-                  className="panel-dock absolute right-0 bottom-full z-30 mb-2 w-[min(calc(100vw-3rem),500px)] p-4"
+                  aria-label="Scan settings"
+                  className="panel-dock absolute right-0 bottom-full z-30 mb-2 w-[min(calc(100vw-3rem),460px)] p-4"
                 >
                   <div className="mb-3 flex items-center justify-between border-b border-dotted border-[var(--ps-rule-dot)] pb-2">
                     <span className="font-mono text-[10px] font-medium tracking-[0.09em] text-[var(--ps-ink)] uppercase">
-                      // Inference Parameters
+                      // Optional Scan Settings
                     </span>
                     <span className="ps-kbd">ESC</span>
                   </div>
-                  <div className="grid gap-3.5 sm:grid-cols-[1fr_84px_1.7fr]">
+                  <div className="space-y-3">
                     <div>
-                      <div className="flex items-center justify-between font-mono text-[10.5px]">
-                        <label htmlFor="ws-conf" className="text-[var(--ps-ink-secondary)]">
-                          Conf
+                      <div className="flex items-center justify-between text-[11.5px]">
+                        <label htmlFor="ws-conf" className="font-medium text-[var(--ps-ink)]">
+                          Detection sensitivity
                         </label>
-                        <span className="font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
-                          {confidence.toFixed(2)}
+                        <span className="font-mono text-[11px] font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
+                          {Math.round(confidence * 100)}% min match
                         </span>
                       </div>
                       <input
                         id="ws-conf"
                         type="range"
-                        min={0.05}
-                        max={0.95}
+                        min={0.1}
+                        max={0.85}
                         step={0.05}
                         value={confidence}
                         onChange={(e) => setConfidence(Number(e.target.value))}
-                        className="range-cobalt mt-2.5 w-full"
+                        className="range-cobalt mt-2 w-full"
                       />
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor="ws-fps"
-                        className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
-                      >
-                        Sample FPS
-                      </label>
-                      <input
-                        id="ws-fps"
-                        type="number"
-                        min={0.5}
-                        max={30}
-                        step={0.5}
-                        value={sampleFps}
-                        onChange={(e) => {
-                          const val = Number(e.target.value)
-                          if (!Number.isNaN(val)) setSampleFps(val)
-                        }}
-                        className="mt-1.5 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-2 font-mono text-[11.5px] text-[var(--ps-ink)] tabular-nums focus:border-[var(--ps-cobalt)] focus:outline-none"
-                      />
-                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="ws-fps"
+                          className="block text-[11.5px] font-medium text-[var(--ps-ink)]"
+                        >
+                          Frames / second
+                        </label>
+                        <input
+                          id="ws-fps"
+                          type="number"
+                          min={1}
+                          max={30}
+                          step={1}
+                          value={sampleFps}
+                          onChange={(e) => {
+                            const val = Number(e.target.value)
+                            if (!Number.isNaN(val)) setSampleFps(Math.max(1, Math.min(30, val)))
+                          }}
+                          className="mt-1.5 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-2 font-mono text-[11.5px] text-[var(--ps-ink)] tabular-nums focus:border-[var(--ps-cobalt)] focus:outline-none"
+                        />
+                      </div>
 
-                    <div>
-                      <label
-                        htmlFor="ws-tracker"
-                        className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
-                      >
-                        Tracker
-                      </label>
-                      <select
-                        id="ws-tracker"
-                        value={preferredTracker}
-                        onChange={(e) => onTrackerChange(e.target.value)}
-                        className="mt-1.5 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] pr-6 pl-2 text-[11.5px] text-[var(--ps-ink)] focus:border-[var(--ps-cobalt)] focus:outline-none"
-                      >
-                        {TRACKER_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                      <div>
+                        <label
+                          htmlFor="ws-tracker"
+                          className="block text-[11.5px] font-medium text-[var(--ps-ink)]"
+                        >
+                          Camera style
+                        </label>
+                        <select
+                          id="ws-tracker"
+                          value={preferredTracker}
+                          onChange={(e) => onTrackerChange(e.target.value)}
+                          className="mt-1.5 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] pr-6 pl-2 text-[11.5px] text-[var(--ps-ink)] focus:border-[var(--ps-cobalt)] focus:outline-none"
+                        >
+                          {TRACKER_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                   </div>
                 </motion.div>
@@ -499,46 +500,54 @@ export function VideoWorkspace({
       {/* Optical Bay */}
       <div className="relative aspect-video w-full overflow-hidden bg-[var(--ps-art-plate)]">
         {isSelectedActive && selectedInspection ? (
-          <div className="relative h-full w-full bg-[#090b1f]">
-            <span className="ps-bracket ps-bracket--tl" aria-hidden="true" />
-            <span className="ps-bracket ps-bracket--tr" aria-hidden="true" />
+          <div className="relative h-full w-full overflow-hidden bg-[#090b1f]">
+            <span className="ps-bracket ps-bracket--tl z-20" aria-hidden="true" />
+            <span className="ps-bracket ps-bracket--tr z-20" aria-hidden="true" />
 
             {streamError ? (
               <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center text-[#f2f3f8]">
-                <AlertCircle className="h-6 w-6 text-[#f2b44f]" />
-                <p className="mt-2.5 font-display text-[20px] uppercase">
-                  Waiting for live video frames
+                <div className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[#6b85ff]" />
+                <p className="font-display text-[22px] tracking-[0.01em] uppercase">
+                  Scanning video footage...
                 </p>
                 <p className="mt-1 max-w-sm text-[12px] text-[#b4badd]">
-                  The live video feed was interrupted or is still initializing. Updates will
-                  resume automatically.
+                  Analyzing road frames for potholes and cracks. Live bounding-box preview will
+                  appear automatically.
                 </p>
               </div>
             ) : (
               <img
                 key={selectedInspection.id}
                 src={getStreamUrl(selectedInspection.id)}
-                alt={`Live stream for ${selectedInspection.source_name}`}
+                alt={`Live scanning preview for ${selectedInspection.source_name}`}
                 onError={() => setStreamError(true)}
                 className="h-full w-full object-contain"
               />
             )}
 
-            <div className="pointer-events-none absolute top-3.5 left-5 z-20 inline-flex items-center gap-2 rounded-[2px] border border-white/25 bg-[#090b1f]/80 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-white uppercase">
-              <span className="h-1.5 w-1.5 rounded-[1px] bg-[#6b85ff] animate-pulse" />
-              <span>{selectedInspection.status === 'queued' ? 'QUEUED' : 'LIVE FEED'}</span>
-              <span className="text-white/30">|</span>
-              <span className="text-white/75">
-                {selectedInspection.source_type === 'rtsp' ? 'RTSP' : 'UPLOAD'}
+            {/* Active scanning animation — ONLY rendered while queued/processing */}
+            <div
+              aria-hidden="true"
+              className="ps-active-scan-grid pointer-events-none absolute inset-0 z-10 overflow-hidden"
+            >
+              <div className="ps-active-scan-beam" />
+            </div>
+
+            <div className="pointer-events-none absolute top-3.5 left-5 z-20 inline-flex items-center gap-2 rounded-[2px] border border-[#7d96ff]/50 bg-[#090b1f]/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-sm">
+              <span className="h-2 w-2 rounded-full bg-[#6b85ff] animate-pulse" />
+              <span>
+                {selectedInspection.status === 'queued'
+                  ? 'PREPARING SCAN'
+                  : 'SCANNING · LIVE BOXES'}
               </span>
             </div>
 
             <div className="panel-dock absolute inset-x-2.5 bottom-2.5 z-20 overflow-hidden bg-[#090b1f]/90 text-white">
-              {selectedInspection.source_type === 'upload' && clampedProgress !== null && (
-                <div className="h-[2px] w-full bg-white/15">
+              {selectedInspection.source_type === 'upload' && (
+                <div className="h-[3px] w-full bg-white/15">
                   <motion.div
                     initial={{ scaleX: 0 }}
-                    animate={{ scaleX: clampedProgress }}
+                    animate={{ scaleX: clampedProgress ?? 0.08 }}
                     transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                     className="h-full w-full origin-left bg-[#6b85ff]"
                   />
@@ -546,23 +555,24 @@ export function VideoWorkspace({
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] tabular-nums">
-                  <span className="text-white/75">
-                    Frame{' '}
-                    <span className="text-white">
+                  <span className="text-white/80">
+                    Scanned{' '}
+                    <span className="font-semibold text-white">
                       {formatInteger(selectedInspection.frames_processed)}
-                    </span>
-                    {selectedInspection.total_frames
-                      ? ` / ${formatInteger(selectedInspection.total_frames)}`
-                      : ''}
+                    </span>{' '}
+                    frame{selectedInspection.frames_processed === 1 ? '' : 's'}
                   </span>
                   {progress !== null && (
-                    <span className="text-[#7d96ff]">{formatPercent(progress, 0)}</span>
+                    <span className="font-semibold text-[#7d96ff]">
+                      {formatPercent(progress, 0)}
+                    </span>
                   )}
-                  <span className="text-white/75">
-                    Proc <span className="text-white">{formatFps(selectedInspection.processing_fps)}</span> fps
-                  </span>
-                  <span className="hidden text-white/75 sm:inline">
-                    Infer <span className="text-[#7d96ff]">{formatFps(selectedInspection.inference_fps)}</span> fps
+                  <span className="text-white/80">
+                    Found{' '}
+                    <span className="font-semibold text-[#7d96ff]">
+                      {formatInteger(selectedInspection.unique_tracked_objects)}
+                    </span>{' '}
+                    unique
                   </span>
                 </div>
 
@@ -614,11 +624,6 @@ export function VideoWorkspace({
                 />
               )}
             </AnimatePresence>
-
-            {/* Moving cobalt optical scanline */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-              <div className="ps-scanline absolute inset-0" />
-            </div>
 
             {/* Subtle top/bottom fade scrim to anchor typography legibly */}
             <div
@@ -682,15 +687,15 @@ export function VideoWorkspace({
                     standbyMode === 'aerial' ? 'text-[#9bb0ff]' : 'text-[var(--ps-cobalt-ink)]'
                   }`}
                 >
-                  // Ready For Inference
+                  // Ready To Scan
                 </p>
                 <p
                   className={`mt-1 text-[13.5px] leading-snug font-medium ${
                     standbyMode === 'aerial' ? 'text-white' : 'text-[var(--ps-ink)]'
                   }`}
                 >
-                  Upload drone footage or connect an RTSP feed to run live crack detection and
-                  BoT-SORT tracking.
+                  Upload any road or drone video to scan for potholes and cracks with live
+                  bounding-box preview and a clear report.
                 </p>
               </div>
 

@@ -151,3 +151,82 @@ def test_csv_and_json_report_exports(tmp_path: Path) -> None:
 
 def test_safe_filename_strips_traversal() -> None:
     assert safe_filename("../../evil/path/my drone clip!.MP4") == "my_drone_clip.mp4"
+
+
+def test_public_health_strips_internal_details(tmp_path: Path) -> None:
+    client, _ = _make_client(tmp_path)
+    body = client.get("/api/health").json()
+    assert "system" not in body
+    assert "busy" in body
+    model = body["model"]
+    for hidden in ("configured_path", "resolved_path", "tracker_resolved", "setup_instructions", "exists"):
+        assert hidden not in model
+
+
+def test_tracker_traversal_and_rtsp_query_ssrf_guards(tmp_path: Path) -> None:
+    from app.config import is_road_damage_class_set, validate_rtsp_url
+    from app.services.tracker import resolve_tracker_config
+
+    import pytest
+
+    # Traversal / arbitrary filesystem YAML must be rejected.
+    for bad_tracker in ("../../etc/passwd.yaml", "/tmp/evil.yaml", "../configs/botsort_drone.yaml"):
+        with pytest.raises(ValueError):
+            resolve_tracker_config(bad_tracker)
+    assert resolve_tracker_config("botsort.yaml") == "botsort.yaml"
+    assert resolve_tracker_config("bytetrack.yaml") == "bytetrack.yaml"
+
+    # RTSP query tokens & passwords containing '@' must be redacted completely.
+    raw_tok = "rtsp://admin:pw@with@at@192.0.2.1:554/stream?token=secretTok&key=abc"
+    masked = mask_rtsp_url(raw_tok)
+    assert "secretTok" not in masked
+    assert "pw@with@at" not in masked
+    assert "admin" not in masked
+    assert "?" not in masked
+
+    redacted = redact_secrets_in_text(f"error opening {raw_tok}", raw_tok)
+    assert "secretTok" not in redacted
+    assert "pw@with@at" not in redacted
+
+    # Control chars and link-local metadata SSRF IP must always be rejected.
+    with pytest.raises(ValueError):
+        validate_rtsp_url("rtsp://example.com:554/live\x00evil")
+    with pytest.raises(ValueError):
+        validate_rtsp_url("rtsp://169.254.169.254:554/latest/meta-data")
+    with pytest.raises(ValueError):
+        validate_rtsp_url("rtsp://192.168.1.10:554/live", block_private_ips=True)
+
+    # Generic COCO checkpoint with an accidental "crack" label must still be rejected.
+    mixed = {0: "person", 1: "bicycle", 2: "car", 3: "crack"}
+    ok, _ = is_road_damage_class_set(mixed)
+    assert ok is False
+
+
+def test_csv_formula_injection_neutralized() -> None:
+    from app.services.reporting import build_csv_report
+
+    inspection = {
+        "id": "inj-1",
+        "source_type": "upload",
+        "source_name": "=HYPERLINK(\"http://evil\",\"click\")",
+        "status": "completed",
+        "started_at": "2026-01-01T00:00:00+00:00",
+        "completed_at": "2026-01-01T00:00:01+00:00",
+        "duration_seconds": 1.0,
+        "frames_processed": 1,
+        "processing_fps": 1.0,
+        "inference_fps": 1.0,
+        "confidence_threshold": 0.35,
+        "frame_sample_fps": 5.0,
+        "tracker": "botsort_drone.yaml",
+        "model_checkpoint": "best.pt",
+        "total_frame_detections": 0,
+        "unique_tracked_objects": 0,
+        "untracked_frame_detections": 0,
+    }
+    csv_text = build_csv_report(inspection, [])
+    row = next(csv.DictReader(io.StringIO(csv_text)))
+    assert row["source_name"].startswith("'")
+    assert row["tracker"] == "BoT-SORT Drone"
+    assert row["model_checkpoint"] == "YOLO11n · RDD2022"
+

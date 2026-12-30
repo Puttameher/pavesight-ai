@@ -2,27 +2,29 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import logging
 from typing import Any
 
-from app.config import BACKEND_DIR, PROJECT_ROOT
+from app.config import BACKEND_DIR
+
+logger = logging.getLogger(__name__)
 
 BUILTIN_TRACKERS = {"botsort.yaml", "bytetrack.yaml"}
 CUSTOM_CONFIG_DIR = BACKEND_DIR / "configs"
 
 
 def get_available_trackers() -> list[dict[str, str]]:
-    """Return built-in and repo-bundled tracker presets."""
+    """Return built-in and bundled tracker presets."""
     presets = [
         {
             "id": "botsort.yaml",
-            "label": "BoT-SORT (Ultralytics default)",
+            "label": "BoT-SORT (default)",
             "description": "Default tracker with camera motion compensation.",
         },
         {
             "id": "bytetrack.yaml",
             "label": "ByteTrack",
-            "description": "Fast motion-only baseline tracker for benchmarking.",
+            "description": "Fast motion-only baseline tracker for steady camera feeds.",
         },
     ]
     custom_drone = CUSTOM_CONFIG_DIR / "botsort_drone.yaml"
@@ -31,17 +33,28 @@ def get_available_trackers() -> list[dict[str, str]]:
             1,
             {
                 "id": "botsort_drone.yaml",
-                "label": "BoT-SORT (Drone preset)",
-                "description": "Local config using sparseOptFlow GMC with ReID disabled for CPU efficiency.",
+                "label": "BoT-SORT Drone",
+                "description": "Aerial tracking profile using optical-flow motion compensation.",
             },
         )
     return presets
 
 
-def resolve_tracker_config(tracker_name: str) -> str:
-    """Resolve a tracker name or YAML path into a valid Ultralytics tracker argument.
+def get_public_tracker_label(tracker_name: str | None) -> str:
+    """Return a user-friendly public label for a tracker preset ID."""
+    cleaned = (tracker_name or "botsort.yaml").strip().lower()
+    mapping = {
+        "botsort.yaml": "BoT-SORT",
+        "botsort_drone.yaml": "BoT-SORT Drone",
+        "bytetrack.yaml": "ByteTrack",
+    }
+    return mapping.get(cleaned, "Custom Tracker")
 
-    Raises ValueError if the value is invalid or points outside an allowed YAML file.
+
+def resolve_tracker_config(tracker_name: str) -> str:
+    """Resolve an allowlisted tracker preset ID into a valid Ultralytics tracker argument.
+
+    Arbitrary filesystem YAML paths are rejected to prevent path traversal and probing.
     """
     cleaned = (tracker_name or "botsort.yaml").strip()
     if not cleaned:
@@ -50,24 +63,18 @@ def resolve_tracker_config(tracker_name: str) -> str:
     if cleaned in BUILTIN_TRACKERS:
         return cleaned
 
-    bundled_candidate = (CUSTOM_CONFIG_DIR / cleaned).resolve()
-    if bundled_candidate.suffix.lower() in {".yaml", ".yml"} and bundled_candidate.exists():
-        if bundled_candidate.parent == CUSTOM_CONFIG_DIR.resolve():
+    # Only allow exact filenames contained directly inside backend/configs/.
+    if "/" not in cleaned and "\\" not in cleaned and ".." not in cleaned:
+        custom_dir = CUSTOM_CONFIG_DIR.resolve()
+        bundled_candidate = (custom_dir / cleaned).resolve()
+        if (
+            bundled_candidate.suffix.lower() in {".yaml", ".yml"}
+            and bundled_candidate.exists()
+            and bundled_candidate.is_relative_to(custom_dir)
+        ):
             return str(bundled_candidate)
 
-    path_candidate = Path(cleaned)
-    if not path_candidate.is_absolute():
-        path_candidate = (PROJECT_ROOT / path_candidate).resolve()
-    else:
-        path_candidate = path_candidate.resolve()
-
-    if path_candidate.suffix.lower() in {".yaml", ".yml"} and path_candidate.exists():
-        return str(path_candidate)
-
-    raise ValueError(
-        f"Unsupported tracker configuration '{cleaned}'. "
-        "Use 'botsort.yaml', 'botsort_drone.yaml', 'bytetrack.yaml', or a valid YAML path."
-    )
+    raise ValueError("Unsupported tracking preset selected.")
 
 
 def reset_ultralytics_tracker_state(model: Any) -> int:
@@ -85,6 +92,7 @@ def reset_ultralytics_tracker_state(model: Any) -> int:
         return 0
 
     cleared = 0
+    reset_failed = False
     trackers = getattr(predictor, "trackers", None)
     if isinstance(trackers, list) and trackers:
         for tracker in trackers:
@@ -92,23 +100,21 @@ def reset_ultralytics_tracker_state(model: Any) -> int:
             if callable(reset_fn):
                 try:
                     reset_fn()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    reset_failed = True
+                    logger.warning("Failed to reset tracker instance: %s", exc)
             cleared += 1
         predictor.trackers = []
 
-    # Clear cached stream source metadata if present.
     if hasattr(predictor, "vid_path"):
         predictor.vid_path = [None]
     if hasattr(predictor, "_hook") and getattr(predictor, "_hook", None) is not None:
         try:
             predictor._hook.remove()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Ignoring predictor hook removal failure: %s", exc)
         predictor._hook = None
 
-    # Remove track callbacks (wrapped in functools.partial by register_tracker)
-    # so switching tracker YAML takes effect cleanly without stale state.
     for target in (predictor, model):
         callbacks = getattr(target, "callbacks", None)
         if isinstance(callbacks, dict):
@@ -120,5 +126,11 @@ def reset_ultralytics_tracker_state(model: Any) -> int:
                         for cb in event_list
                         if getattr(getattr(cb, "func", cb), "__module__", "") != "ultralytics.trackers.track"
                     ]
+
+    if reset_failed:
+        try:
+            model.predictor = None
+        except Exception:
+            pass
 
     return cleared

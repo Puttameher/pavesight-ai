@@ -13,16 +13,11 @@ SourceType = Literal["upload", "rtsp"]
 
 class ModelStatusResponse(BaseModel):
     status: ModelHealthState
-    configured_path: str
-    resolved_path: str
-    checkpoint_filename: str
-    exists: bool
     loaded: bool
     device: str
     device_label: str
     cuda_available: bool
     tracker: str
-    tracker_resolved: str
     confidence_threshold: float
     inference_image_size: int
     frame_sample_fps: float
@@ -30,20 +25,11 @@ class ModelStatusResponse(BaseModel):
     class_display_names: dict[str, str]
     expected_classes: dict[str, str]
     error_message: str | None = None
-    setup_instructions: str
 
 
 class StorageInfoResponse(BaseModel):
     max_upload_mb: int
     allowed_extensions: list[str]
-
-
-class SystemInfoResponse(BaseModel):
-    python_version: str
-    torch_version: str | None = None
-    ultralytics_version: str | None = None
-    opencv_version: str | None = None
-    database_backend: str = "sqlite"
 
 
 class DashboardSummaryResponse(BaseModel):
@@ -58,9 +44,9 @@ class HealthResponse(BaseModel):
     app_name: str
     version: str
     model: ModelStatusResponse
+    busy: bool = False
     active_inspection_id: str | None = None
     storage: StorageInfoResponse
-    system: SystemInfoResponse
     summary: DashboardSummaryResponse
 
 

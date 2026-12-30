@@ -73,7 +73,8 @@ def test_stale_inspections_marked_failed_on_recovery(tmp_path: Path) -> None:
     assert rec is not None
     assert rec["status"] == "failed"
     assert rec["completed_at"] is not None
-    assert "restart" in (rec["error_message"] or "").lower() or "stopped" in (rec["error_message"] or "").lower()
+    msg = (rec["error_message"] or "").lower()
+    assert "interrupted" in msg or "restart" in msg or "stopped" in msg
 
 
 def test_postgres_dsn_normalization_and_sqlite_fallback(tmp_path: Path) -> None:

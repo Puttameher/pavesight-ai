@@ -42,16 +42,40 @@ RECOGNIZED_DAMAGE_TOKENS: set[str] = {
     "d40",
     "d50",
     "longitudinal crack",
-    "longitudinal_crack",
     "transverse crack",
-    "transverse_crack",
     "alligator crack",
-    "alligator_crack",
     "pothole",
+    "potholes",
+    "repair",
     "repair patch",
-    "repair_patch",
     "road crack",
     "crack",
+}
+
+COMMON_COCO_LABELS: set[str] = {
+    "person",
+    "bicycle",
+    "car",
+    "motorcycle",
+    "airplane",
+    "bus",
+    "train",
+    "truck",
+    "boat",
+    "traffic light",
+    "fire hydrant",
+    "stop sign",
+    "bench",
+    "bird",
+    "cat",
+    "dog",
+    "horse",
+    "chair",
+    "couch",
+    "bottle",
+    "cup",
+    "laptop",
+    "cell phone",
 }
 
 
@@ -86,6 +110,7 @@ class Settings(BaseSettings):
     rtsp_open_timeout_ms: int = Field(default=5000, ge=1000, le=30000, alias="RTSP_OPEN_TIMEOUT_MS")
     rtsp_read_timeout_ms: int = Field(default=5000, ge=1000, le=30000, alias="RTSP_READ_TIMEOUT_MS")
     rtsp_max_consecutive_failures: int = Field(default=15, ge=3, le=100, alias="RTSP_MAX_CONSECUTIVE_FAILURES")
+    block_private_rtsp_ips: bool = Field(default=False, alias="BLOCK_PRIVATE_RTSP_IPS")
     jpeg_preview_quality: int = Field(default=80, ge=40, le=95, alias="JPEG_PREVIEW_QUALITY")
     max_recent_detections: int = Field(default=100, ge=10, le=500, alias="MAX_RECENT_DETECTIONS")
 
@@ -136,7 +161,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.cors_origins.split(",")
+            if origin.strip() and origin.strip() != "*"
+        ]
 
     @property
     def max_upload_bytes(self) -> int:
@@ -163,45 +192,90 @@ def is_road_damage_class_set(class_names: dict[int, str], allow_custom: bool = F
     """
     if not class_names:
         return False, []
+
+    normalized_names = [
+        re.sub(r"[-_]+", " ", str(name).strip().lower()).strip()
+        for name in class_names.values()
+    ]
+    coco_hits = sum(1 for name in normalized_names if name in COMMON_COCO_LABELS)
+    if coco_hits >= 3:
+        return False, []
+
     if allow_custom:
         return True, list(class_names.values())
 
     matched: list[str] = []
-    for name in class_names.values():
-        normalized = str(name).strip().lower()
+    for raw_name, normalized in zip(class_names.values(), normalized_names):
         if normalized in RECOGNIZED_DAMAGE_TOKENS:
-            matched.append(str(name))
+            matched.append(str(raw_name))
     return len(matched) > 0, matched
 
 
 def safe_filename(original_name: str) -> str:
     """Sanitize an uploaded filename to strip paths and unsafe characters."""
     base = Path(original_name or "upload.mp4").name
-    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(base).stem).strip("._") or "video"
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(base).stem).strip("._-") or "video"
     ext = Path(base).suffix.lower()
     ext = re.sub(r"[^a-z0-9.]", "", ext)
     return f"{stem[:80]}{ext}"
 
 
-def validate_rtsp_url(raw_url: str) -> str:
+def _is_blocked_ip(raw_host: str, *, block_private: bool) -> bool:
+    import ipaddress
+    import socket
+
+    candidate_ips: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+    try:
+        candidate_ips.append(ipaddress.ip_address(raw_host))
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(raw_host, None, type=socket.SOCK_STREAM)
+            for info in infos:
+                addr = info[4][0]
+                try:
+                    candidate_ips.append(ipaddress.ip_address(addr))
+                except ValueError:
+                    pass
+        except OSError:
+            # Unresolvable hostnames will fail cleanly during RTSP connection.
+            return False
+
+    for ip in candidate_ips:
+        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+            return True
+        if block_private and (ip.is_private or ip.is_loopback or ip.is_reserved):
+            return True
+    return False
+
+
+def validate_rtsp_url(raw_url: str, *, block_private_ips: bool = False) -> str:
     """Validate an RTSP/RTSPS stream URL without echoing credentials in errors."""
     cleaned = (raw_url or "").strip()
     if not cleaned:
         raise ValueError("RTSP stream URL is required.")
-    if any(ch.isspace() for ch in cleaned):
-        raise ValueError("RTSP stream URL must not contain whitespace.")
-    parsed = urlsplit(cleaned)
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        raise ValueError("RTSP stream URL must not contain whitespace or control characters.")
+    try:
+        parsed = urlsplit(cleaned)
+    except ValueError as exc:
+        raise ValueError("RTSP stream URL is malformed.") from exc
     if parsed.scheme.lower() not in {"rtsp", "rtsps"}:
         raise ValueError("Stream URL must start with rtsp:// or rtsps://.")
     if not parsed.hostname:
         raise ValueError("RTSP stream URL must include a valid hostname or IP address.")
-    if parsed.port is not None and not (1 <= parsed.port <= 65535):
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("RTSP stream port must be a valid number between 1 and 65535.") from exc
+    if port is not None and not (1 <= port <= 65535):
         raise ValueError("RTSP stream port must be between 1 and 65535.")
+    if _is_blocked_ip(parsed.hostname, block_private=block_private_ips):
+        raise ValueError("This RTSP stream address is not permitted.")
     return cleaned
 
 
 def mask_rtsp_url(raw_url: str) -> str:
-    """Strip any username and password from an RTSP URL for logs, DB, and UI."""
+    """Strip credentials, query tokens, and fragments from an RTSP URL for logs, DB, and UI."""
     try:
         parsed = urlsplit(raw_url.strip())
     except ValueError:
@@ -213,14 +287,19 @@ def mask_rtsp_url(raw_url: str) -> str:
     host = parsed.hostname or ""
     if ":" in host and not host.startswith("["):
         host = f"[{host}]"
-    port_part = f":{parsed.port}" if parsed.port is not None else ""
+    try:
+        port_part = f":{parsed.port}" if parsed.port is not None else ""
+    except ValueError:
+        port_part = ""
     auth_part = "***@" if parsed.username is not None or parsed.password is not None else ""
     safe_netloc = f"{auth_part}{host}{port_part}"
-    return urlunsplit((parsed.scheme.lower(), safe_netloc, parsed.path, parsed.query, ""))
+    return urlunsplit((parsed.scheme.lower(), safe_netloc, parsed.path, "", ""))
 
 
 def redact_secrets_in_text(text: str, raw_url: str | None = None) -> str:
-    """Remove raw RTSP URLs or inline credentials from arbitrary error strings."""
+    """Remove raw RTSP URLs, inline credentials, and query strings from error strings."""
+    from urllib.parse import unquote
+
     sanitized = text
     if raw_url:
         masked = mask_rtsp_url(raw_url)
@@ -229,10 +308,18 @@ def redact_secrets_in_text(text: str, raw_url: str | None = None) -> str:
             parsed = urlsplit(raw_url)
             if parsed.password:
                 sanitized = sanitized.replace(parsed.password, "***")
+                decoded_pw = unquote(parsed.password)
+                if decoded_pw and decoded_pw != parsed.password:
+                    sanitized = sanitized.replace(decoded_pw, "***")
+            if parsed.username and len(parsed.username) >= 3:
+                sanitized = sanitized.replace(parsed.username, "***")
+            if parsed.query:
+                sanitized = sanitized.replace(f"?{parsed.query}", "")
         except ValueError:
             pass
-    # Also redact any rtsp://user:pass@host pattern that OpenCV/FFmpeg may print.
-    sanitized = re.sub(r"(rtsps?://)[^/@\s]+@", r"\1***@", sanitized, flags=re.IGNORECASE)
+    # Redact any rtsp://user:pass@host (including passwords containing '@') and query tokens.
+    sanitized = re.sub(r"(rtsps?://)[^/\s]+@", r"\1***@", sanitized, flags=re.IGNORECASE)
+    sanitized = re.sub(r"(rtsps?://[^\s?#]+)\?[^\s#]+", r"\1", sanitized, flags=re.IGNORECASE)
     return sanitized
 
 

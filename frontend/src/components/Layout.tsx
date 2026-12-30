@@ -56,25 +56,25 @@ function getHeaderStatusMeta(
     case 'loaded':
       return {
         dot: 'bg-[var(--ps-ok)]',
-        label: `READY · ${health.model.device.toUpperCase()}`,
+        label: `READY · ${health.model.cuda_available ? 'GPU' : 'CPU'}`,
         state: 'loaded',
       }
     case 'not_configured':
       return {
         dot: 'bg-[var(--ps-warn)]',
-        label: 'WEIGHTS NEEDED',
+        label: 'ENGINE UNAVAILABLE',
         state: 'not_configured',
       }
     case 'unsupported_classes':
       return {
         dot: 'bg-[var(--ps-d20)]',
-        label: 'CLASS MISMATCH',
+        label: 'INCOMPATIBLE',
         state: 'unsupported_classes',
       }
     case 'error':
       return {
         dot: 'bg-[var(--ps-err)]',
-        label: 'MODEL ERROR',
+        label: 'ENGINE ERROR',
         state: 'error',
       }
   }
@@ -190,7 +190,7 @@ export function Layout({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'model' })}
-                title="Open Model Lab diagnostics"
+                title="View models and engine status"
                 className="hidden h-8 items-center gap-2 whitespace-nowrap rounded-[2px] border border-[var(--ps-rule)] bg-[var(--ps-surface)] px-2.5 font-mono text-[10px] font-medium tracking-[0.06em] text-[var(--ps-ink-secondary)] uppercase transition-colors hover:border-[var(--ps-cobalt)] hover:text-[var(--ps-ink)] lg:inline-flex"
               >
                 <span className={`h-2 w-2 shrink-0 rounded-[1px] ${statusMeta.dot}`} />
@@ -258,7 +258,7 @@ export function Layout({
               className="inline-flex h-7 items-center gap-1.5 font-mono text-[9.5px] tracking-[0.06em] text-[var(--ps-ink-secondary)] uppercase"
             >
               <span className={`h-2 w-2 rounded-[1px] ${statusMeta.dot}`} />
-              <span>{apiOffline ? 'OFFLINE' : 'API'}</span>
+              <span>{apiOffline ? 'OFFLINE' : 'READY'}</span>
             </button>
           </div>
         </header>
@@ -284,14 +284,14 @@ export function Layout({
                   PaveSight AI
                 </p>
                 <p className="mt-2 max-w-[260px] text-[12px] leading-relaxed text-white/78">
-                  Local-first road-damage detection &amp; multi-object tracking built on OpenCV,
-                  Ultralytics YOLO, BoT-SORT, and FastAPI.
+                  Aerial road damage detection and multi-object tracking built for fast, reliable
+                  corridor inspections and shareable reports.
                 </p>
               </div>
 
               <div>
                 <h3 className="font-mono text-[10px] font-medium tracking-[0.12em] text-white/70 uppercase">
-                  Workbench
+                  Product
                 </h3>
                 <ul className="mt-3 space-y-2 text-[12.5px]">
                   <li>
@@ -318,7 +318,7 @@ export function Layout({
                       onClick={() => onNavigate({ page: 'model' })}
                       className="text-white/90 transition-opacity hover:underline hover:underline-offset-4"
                     >
-                      Model lab &amp; weights
+                      Models &amp; capabilities
                     </button>
                   </li>
                 </ul>
@@ -329,24 +329,22 @@ export function Layout({
                   Vision Stack
                 </h3>
                 <ul className="mt-3 space-y-2 font-mono text-[11.5px] text-white/85">
-                  <li>YOLO11n · RDD2022 (640px)</li>
-                  <li>BoT-SORT · sparseOptFlow GMC</li>
-                  <li>ByteTrack · Two-stage IoU</li>
-                  <li>China Drone · VOC → YOLO FT</li>
+                  <li>YOLO11n · Road Damage</li>
+                  <li>BoT-SORT · Drone Stabilized</li>
+                  <li>ByteTrack · High-Speed</li>
+                  <li>Aerial Survey Profile</li>
                 </ul>
               </div>
 
               <div>
                 <h3 className="font-mono text-[10px] font-medium tracking-[0.12em] text-white/70 uppercase">
-                  Licensing &amp; Provenance
+                  Exports &amp; Data
                 </h3>
                 <ul className="mt-3 space-y-2 font-mono text-[11px] text-white/80">
-                  <li>Weights: AGPL-3.0 (Solenvo/Ultralytics)</li>
-                  <li>Dataset: RDD2022 (CC BY-SA 4.0)</li>
-                  <li>Exports: CSV · JSON · H.264 MP4</li>
-                  <li className="pt-1 text-white/60">
-                    {health ? `API v${health.version} · ${health.system.database_backend ?? 'sqlite'}` : 'Standalone UI preview'}
-                  </li>
+                  <li>CSV &amp; JSON inspection logs</li>
+                  <li>Annotated MP4 video exports</li>
+                  <li>RDD2022 taxonomy (D00–D40)</li>
+                  <li className="pt-1 text-white/60">Dataset: CC BY-SA 4.0 · Weights: AGPL-3.0</li>
                 </ul>
               </div>
             </div>

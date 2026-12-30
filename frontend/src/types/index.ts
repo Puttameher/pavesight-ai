@@ -15,16 +15,11 @@ export type SourceType = 'upload' | 'rtsp'
 
 export interface ModelStatusResponse {
   status: ModelHealthState
-  configured_path: string
-  resolved_path: string
-  checkpoint_filename: string
-  exists: boolean
   loaded: boolean
   device: string
   device_label: string
   cuda_available: boolean
   tracker: string
-  tracker_resolved: string
   confidence_threshold: number
   inference_image_size: number
   frame_sample_fps: number
@@ -32,20 +27,11 @@ export interface ModelStatusResponse {
   class_display_names: Record<string, string>
   expected_classes: Record<string, string>
   error_message: string | null
-  setup_instructions: string
 }
 
 export interface StorageInfoResponse {
   max_upload_mb: number
   allowed_extensions: string[]
-}
-
-export interface SystemInfoResponse {
-  python_version: string
-  torch_version: string | null
-  ultralytics_version: string | null
-  opencv_version: string | null
-  database_backend?: string
 }
 
 export interface DashboardSummaryResponse {
@@ -60,9 +46,9 @@ export interface HealthResponse {
   app_name: string
   version: string
   model: ModelStatusResponse
+  busy?: boolean
   active_inspection_id: string | null
   storage: StorageInfoResponse
-  system: SystemInfoResponse
   summary: DashboardSummaryResponse
 }
 

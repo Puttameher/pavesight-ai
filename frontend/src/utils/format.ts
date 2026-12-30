@@ -138,14 +138,36 @@ export function getInspectionStatusLabel(status: InspectionStatus): string {
 export function getModelStatusLabel(status: ModelHealthState): string {
   switch (status) {
     case 'loaded':
-      return 'Model loaded'
+      return 'Engine ready'
     case 'not_configured':
-      return 'Not configured'
+      return 'Unavailable'
     case 'unsupported_classes':
-      return 'Class mismatch'
+      return 'Incompatible'
     case 'error':
-      return 'Model error'
+      return 'Engine error'
   }
+}
+
+export function getTrackerDisplayName(tracker: string | null | undefined): string {
+  const cleaned = (tracker ?? '').trim().toLowerCase()
+  if (cleaned === 'botsort_drone.yaml') return 'BoT-SORT Drone'
+  if (cleaned === 'bytetrack.yaml') return 'ByteTrack'
+  if (cleaned === 'botsort.yaml' || !cleaned) return 'BoT-SORT'
+  return cleaned.replace(/\.ya?ml$/i, '')
+}
+
+export function getModelDisplayName(name: string | null | undefined): string {
+  if (!name) return '—'
+  if (name.toLowerCase().endsWith('.pt')) return 'YOLO11n · RDD2022'
+  return name
+}
+
+export function getVideoFormatLabel(codec: string | null | undefined): string {
+  if (!codec) return '—'
+  const lower = codec.toLowerCase()
+  if (lower === 'avc1' || lower === 'h264' || lower === 'x264') return 'MP4 (H.264)'
+  if (lower === 'mp4v') return 'MP4 (MPEG-4)'
+  return `MP4 (${codec})`
 }
 
 export function isInspectionActive(status: InspectionStatus | null | undefined): boolean {

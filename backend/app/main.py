@@ -45,7 +45,7 @@ def create_app(
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description="Local MVP backend for aerial road damage inspection using OpenCV, YOLO, and BoT-SORT.",
+        description="Aerial road damage inspection API for crack detection, tracking, and reporting.",
         lifespan=lifespan,
     )
 
@@ -53,10 +53,18 @@ def create_app(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
         allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["X-Error-Code", "Content-Disposition"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Range", "Accept"],
+        expose_headers=["X-Error-Code", "Content-Disposition", "Accept-Ranges", "Content-Range", "Content-Length"],
     )
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        return response
 
     db = db_override or create_database(settings)
     detector = detector_override or RoadDamageDetector(settings)

@@ -83,7 +83,7 @@ export function InspectionsPage({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search filename, stream, checkpoint, or inspection ID..."
+            placeholder="Search filename, stream, model, or inspection ID..."
             aria-label="Search inspections"
             className="h-8.5 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] pr-3 pl-8 font-mono text-[11.5px] text-[var(--ps-ink)] placeholder-[var(--ps-ink-muted)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
           />

@@ -6,7 +6,7 @@ import {
   useReducedMotion,
   useSpring,
 } from 'framer-motion'
-import { ArrowUpRight, Check, Copy, Crosshair } from 'lucide-react'
+import { ArrowUpRight, Check, Crosshair } from 'lucide-react'
 import type { ModelStatusResponse } from '../types'
 import { EMERGING_MODELS, type EmergingModelSpec } from '../utils/modelsCatalog'
 import { EASE_OUT_EXPO, SPRING_CRISP } from '../utils/motion'
@@ -162,7 +162,6 @@ export function EmergingModelsDeck({
   initialSelectedId = 'yolo11n-rdd2022',
 }: EmergingModelsDeckProps) {
   const [selectedId, setSelectedId] = useState<EmergingModelSpec['id']>(initialSelectedId)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const selected =
     EMERGING_MODELS.find((entry) => entry.id === selectedId) ?? EMERGING_MODELS[0]
@@ -172,37 +171,23 @@ export function EmergingModelsDeck({
   const getRuntimeTag = (entry: EmergingModelSpec): { label: string; active: boolean } => {
     if (entry.id === 'yolo11n-rdd2022') {
       if (model?.status === 'loaded') {
-        return { label: `LOADED · ${model.device.toUpperCase()}`, active: true }
+        return { label: model.cuda_available ? 'READY · GPU' : 'READY · STANDARD', active: true }
       }
-      if (model?.status === 'unsupported_classes') {
-        return { label: 'CLASS MISMATCH', active: false }
-      }
-      return { label: 'AWAITING WEIGHTS', active: false }
+      return { label: 'UNAVAILABLE', active: false }
     }
     if (entry.trackerValue) {
       return activeTracker === entry.trackerValue
         ? { label: 'ACTIVE TRACKER', active: true }
-        : { label: 'SELECTABLE PRESET', active: false }
+        : { label: 'TRACKING MODE', active: false }
     }
-    return { label: 'PIPELINE SCRIPT', active: false }
-  }
-
-  const handleCopy = (id: string, text: string) => {
-    if (!navigator.clipboard) return
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        setCopiedId(id)
-        window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800)
-      })
-      .catch(() => {})
+    return { label: 'AERIAL PROFILE', active: false }
   }
 
   const selectedRuntime = getRuntimeTag(selected)
 
   return (
     <section
-      aria-label="Emerging vision models and trackers"
+      aria-label="Detection models and tracking modes"
       className={isBand ? 'ps-cobalt-band ps-reveal py-10 sm:py-12' : 'panel-sheet p-4 sm:p-6'}
     >
       <div className={isBand ? 'mx-auto max-w-[1380px] px-4 sm:px-6' : ''}>
@@ -214,7 +199,7 @@ export function EmergingModelsDeck({
                 isBand ? 'text-white/75' : 'text-[var(--ps-cobalt-ink)]'
               }`}
             >
-              // Emerging Stack · RDD2022 &amp; Tracking
+              // Emerging Stack · Detection &amp; Tracking
             </p>
             <h2
               className={`display-title mt-1.5 text-[34px] sm:text-[44px] ${
@@ -228,8 +213,8 @@ export function EmergingModelsDeck({
                 isBand ? 'text-white/80' : 'text-[var(--ps-ink-secondary)]'
               }`}
             >
-              Every detector, tracker preset, and aerial fine-tuning pipeline in this repository.
-              Select a plate to inspect its specs or activate a tracker inside the live viewport.
+              Explore the detection models and tracking modes available for your inspections.
+              Select a plate to compare trade-offs or switch your active tracking mode.
             </p>
           </div>
 
@@ -243,7 +228,7 @@ export function EmergingModelsDeck({
                   : 'btn-outline-editorial h-8.5 px-3.5 font-mono text-[10.5px] tracking-[0.08em] uppercase'
               }
             >
-              <span>Open Model Lab</span>
+              <span>Explore Models</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </button>
           )}
@@ -296,11 +281,9 @@ export function EmergingModelsDeck({
 
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-display text-[20px] leading-tight font-medium tracking-[-0.015em] uppercase">
-                        {entry.title}
-                      </h3>
-                    </div>
+                    <h3 className="font-display text-[20px] leading-tight font-medium tracking-[-0.015em] uppercase">
+                      {entry.title}
+                    </h3>
                     <p
                       className={`mt-1 font-mono text-[10px] tracking-[0.05em] uppercase ${
                         isBand ? 'text-[#373c68]' : 'text-[var(--ps-ink-muted)]'
@@ -403,7 +386,6 @@ export function EmergingModelsDeck({
                   {selected.summary}
                 </p>
 
-                {/* Specs row */}
                 <dl
                   className={`mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 border-y border-dotted py-3 sm:grid-cols-4 ${
                     isBand ? 'border-[#0b0d26]/22' : 'border-[var(--ps-rule-dot)]'
@@ -425,7 +407,6 @@ export function EmergingModelsDeck({
                   ))}
                 </dl>
 
-                {/* Architecture bullets */}
                 <ul className="mt-3 space-y-1.5 text-[12px]">
                   {selected.highlights.map((line, i) => (
                     <li
@@ -445,74 +426,53 @@ export function EmergingModelsDeck({
                 </ul>
               </div>
 
-              {/* Action / copyable CLI */}
-              <div className="space-y-2">
-                <div
-                  className={`flex items-center gap-2 rounded-[2px] border px-3 py-2 ${
-                    isBand
-                      ? 'border-[#0b0d26]/18 bg-[#eaeaf2] text-[#0b0d26]'
-                      : 'border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] text-[var(--ps-ink)]'
-                  }`}
-                >
-                  <code className="min-w-0 flex-1 overflow-x-auto font-mono text-[10.5px] whitespace-nowrap">
-                    {selected.command}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(selected.id, selected.command)}
-                    aria-label={`Copy ${selected.commandLabel}`}
-                    className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border px-2 font-mono text-[9.5px] font-medium tracking-[0.06em] uppercase transition-colors ${
-                      isBand
-                        ? 'border-[#0b0d26]/20 bg-white text-[#0b0d26] hover:border-[#0000f2] hover:text-[#0000e0]'
-                        : 'border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] text-[var(--ps-ink)] hover:border-[var(--ps-cobalt)] hover:text-[var(--ps-cobalt-ink)]'
-                    }`}
-                  >
-                    {copiedId === selected.id ? (
-                      <>
-                        <Check className="h-3 w-3 text-[#0d724e]" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        Copy
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p
-                    className={`font-mono text-[9.5px] break-all ${
+              {/* Clean user-centric Best-For bar & action */}
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-[2px] border px-3.5 py-2.5 ${
+                  isBand
+                    ? 'border-[#0b0d26]/16 bg-[#eaeaf2]'
+                    : 'border-[var(--ps-rule)] bg-[var(--ps-surface)]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <span
+                    className={`block font-mono text-[9.5px] font-medium tracking-[0.08em] uppercase ${
                       isBand ? 'text-[#535882]' : 'text-[var(--ps-ink-muted)]'
                     }`}
                   >
-                    {selected.commandNote}
-                  </p>
-
-                  {selected.trackerValue && (
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.97 }}
-                      transition={SPRING_CRISP}
-                      onClick={() => onSelectTracker(selected.trackerValue!)}
-                      className={
-                        activeTracker === selected.trackerValue
-                          ? 'inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#0d724e]/40 bg-[#0d724e]/10 px-3 font-mono text-[10px] font-semibold tracking-[0.07em] text-[#0d724e] uppercase'
-                          : 'inline-flex h-8 items-center gap-1.5 rounded-[2px] bg-[#0000f2] px-3 font-mono text-[10px] font-medium tracking-[0.07em] text-white uppercase transition-colors hover:bg-[#00009e]'
-                      }
-                    >
-                      {activeTracker === selected.trackerValue ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          Active in workspace
-                        </>
-                      ) : (
-                        <>Use tracker preset</>
-                      )}
-                    </motion.button>
-                  )}
+                    Best for
+                  </span>
+                  <span
+                    className={`text-[12px] font-medium ${
+                      isBand ? 'text-[#0b0d26]' : 'text-[var(--ps-ink)]'
+                    }`}
+                  >
+                    {selected.bestFor}
+                  </span>
                 </div>
+
+                {selected.trackerValue && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    transition={SPRING_CRISP}
+                    onClick={() => onSelectTracker(selected.trackerValue!)}
+                    className={
+                      activeTracker === selected.trackerValue
+                        ? 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] border border-[#0d724e]/40 bg-[#0d724e]/10 px-3 font-mono text-[10px] font-semibold tracking-[0.07em] text-[#0d724e] uppercase'
+                        : 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] bg-[#0000f2] px-3 font-mono text-[10px] font-medium tracking-[0.07em] text-white uppercase transition-colors hover:bg-[#00009e]'
+                    }
+                  >
+                    {activeTracker === selected.trackerValue ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        Active tracker
+                      </>
+                    ) : (
+                      <>Use this tracker</>
+                    )}
+                  </motion.button>
+                )}
               </div>
             </div>
           </motion.div>

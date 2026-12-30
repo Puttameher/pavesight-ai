@@ -65,6 +65,9 @@ export function NewInspectionModal({
     wasOpenRef.current = open
     if (!justOpened) return
     setTab(initialTab)
+    setSelectedFile(null)
+    setDragActive(false)
+    setRtspUrl('')
     setError(null)
     if (model) {
       setConfidence(model.confidence_threshold)
@@ -292,8 +295,8 @@ export function NewInspectionModal({
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ps-warn)]" />
                     <span>
-                      Model weights are not loaded. Inference requires a compatible RDD2022
-                      checkpoint at <code className="font-mono text-[10.5px]">backend/models/best.pt</code>.
+                      The detection engine is currently unavailable. Please check engine status
+                      before starting a new inspection.
                     </span>
                   </div>
                   <button
@@ -304,7 +307,7 @@ export function NewInspectionModal({
                     }}
                     className="shrink-0 font-mono text-[10px] font-semibold tracking-[0.07em] text-[var(--ps-cobalt-ink)] uppercase hover:underline"
                   >
-                    Setup
+                    Status
                   </button>
                 </div>
               )}
@@ -446,8 +449,10 @@ export function NewInspectionModal({
                       step={0.5}
                       value={sampleFps}
                       onChange={(e) => {
-                        const next = Number(e.target.value)
-                        if (!Number.isNaN(next)) setSampleFps(next)
+                        const raw = e.target.value
+                        if (!raw) return
+                        const next = Number(raw)
+                        if (!Number.isNaN(next)) setSampleFps(Math.max(0.5, Math.min(30, next)))
                       }}
                       className="mt-1 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 font-mono text-[12px] text-[var(--ps-ink)] tabular-nums transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
                     />
@@ -491,7 +496,7 @@ export function NewInspectionModal({
                       }}
                       className="shrink-0 font-mono text-[10px] font-semibold uppercase underline underline-offset-2"
                     >
-                      Model Lab
+                      Engine Status
                     </button>
                   )}
                 </div>

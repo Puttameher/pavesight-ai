@@ -166,9 +166,54 @@ def open_video_writer(
                     pass
 
     raise RuntimeError(
-        "Failed to initialize an MP4 video encoder (tried avc1, H264, and mp4v). "
-        "Check OpenCV video backend support on this machine."
+        "Unable to initialize video encoding for this inspection. Please try again later."
     )
+
+
+def _transcode_h264_faststart(output_path: Path, current_codec: str | None) -> tuple[str | None, bool]:
+    """Transcode MPEG-4 output to H.264 (+faststart) when ffmpeg is available for inline browser playback."""
+    import shutil
+    import subprocess
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg or not output_path.exists():
+        return current_codec, False
+
+    tmp_path = output_path.with_suffix(".h264.mp4")
+    try:
+        if current_codec in {"avc1", "H264"}:
+            cmd = [ffmpeg, "-y", "-i", str(output_path), "-c", "copy", "-movflags", "+faststart", str(tmp_path)]
+        else:
+            cmd = [
+                ffmpeg,
+                "-y",
+                "-i",
+                str(output_path),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "23",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                str(tmp_path),
+            ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=False)
+        if res.returncode == 0 and tmp_path.exists() and tmp_path.stat().st_size > 0:
+            tmp_path.replace(output_path)
+            return "avc1", True
+    except Exception as exc:
+        logger.debug("ffmpeg faststart transcode skipped: %s", exc)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+    return current_codec, False
 
 
 def _open_capture(source: str, source_type: str, settings: Settings) -> cv2.VideoCapture:
@@ -179,14 +224,10 @@ def _open_capture(source: str, source_type: str, settings: Settings) -> cv2.Vide
             params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, int(settings.rtsp_open_timeout_ms)])
         if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
             params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, int(settings.rtsp_read_timeout_ms)])
+        # Never fall back to untimed cv2.VideoCapture(source) for RTSP.
         if params:
-            cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG, params)
-        else:
-            cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
-        if not cap.isOpened():
-            cap.release()
-            cap = cv2.VideoCapture(source)
-        return cap
+            return cv2.VideoCapture(source, cv2.CAP_FFMPEG, params)
+        return cv2.VideoCapture(source, cv2.CAP_FFMPEG)
     return cv2.VideoCapture(source)
 
 
@@ -195,6 +236,7 @@ def process_video_inspection(
     inspection_id: str,
     source: str,
     source_type: str,
+    display_source_name: str | None = None,
     detector: RoadDamageDetector,
     database: Database,
     settings: Settings,
@@ -204,8 +246,12 @@ def process_video_inspection(
     stop_event: threading.Event,
     on_frame: Callable[[bytes, float], None],
 ) -> None:
-    """Execute the end-to-end OpenCV -> YOLO -> BoT-SORT -> Annotation -> SQLite pipeline."""
-    safe_source = mask_rtsp_url(source) if source_type == "rtsp" else Path(source).name
+    """Execute the end-to-end OpenCV -> YOLO -> BoT-SORT -> Annotation -> DB pipeline."""
+    safe_source = (
+        mask_rtsp_url(display_source_name or source)
+        if source_type == "rtsp"
+        else (display_source_name or Path(source).name)
+    )
     output_path = settings.processed_dir / f"{inspection_id}.mp4"
     cap: cv2.VideoCapture | None = None
     writer: cv2.VideoWriter | None = None
@@ -218,6 +264,7 @@ def process_video_inspection(
     untracked_frame_detections = 0
     seen_track_ids: set[int] = set()
     pending_detections: list[dict[str, Any]] = []
+    flush_failed = False
 
     processing_fps = 0.0
     inference_fps = 0.0
@@ -227,6 +274,9 @@ def process_video_inspection(
     error_message: str | None = None
     saved_video_path: str | None = None
 
+    class PublicPipelineError(RuntimeError):
+        pass
+
     try:
         detector.ensure_ready()
         detector.reset_tracker()
@@ -235,11 +285,12 @@ def process_video_inspection(
         cap = _open_capture(source, source_type, settings)
         if not cap.isOpened():
             if source_type == "rtsp":
-                raise RuntimeError(
-                    f"Unable to connect to RTSP stream '{safe_source}'. "
-                    "Verify the camera URL, network access, and stream availability."
+                raise PublicPipelineError(
+                    f"Unable to connect to stream '{safe_source}'. Verify the URL and stream availability."
                 )
-            raise RuntimeError(f"Unable to open video file '{safe_source}'. The file may be corrupt or unsupported.")
+            raise PublicPipelineError(
+                f"Unable to open video '{safe_source}'. The file may be corrupt or unsupported."
+            )
 
         raw_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
         video_fps = raw_fps if 0.5 <= raw_fps <= 120.0 else 25.0
@@ -256,7 +307,6 @@ def process_video_inspection(
             video_height=video_height or None,
         )
 
-        # Sample rate control: step through uploaded videos by frame count; throttle RTSP by elapsed time.
         frame_step = max(1, int(round(video_fps / max(0.5, frame_sample_fps))))
         output_fps = max(1.0, min(30.0, video_fps / frame_step if source_type == "upload" else frame_sample_fps))
         min_rtsp_interval = 1.0 / max(0.5, frame_sample_fps)
@@ -267,7 +317,6 @@ def process_video_inspection(
 
         while not stop_event.is_set():
             if source_type == "upload":
-                # Use grab() on skipped frames to avoid unnecessary full decode on CPU.
                 grabbed = cap.grab()
                 if not grabbed:
                     break
@@ -283,19 +332,18 @@ def process_video_inspection(
                 consecutive_failures += 1
                 if source_type == "upload":
                     if frames_processed == 0 and consecutive_failures >= 3:
-                        raise RuntimeError(f"Could not decode any valid frames from '{safe_source}'.")
+                        raise PublicPipelineError(f"Could not decode any valid frames from '{safe_source}'.")
                     if consecutive_failures >= 10:
                         logger.warning("Stopping upload inspection %s after 10 corrupt frames.", inspection_id)
                         break
                     continue
                 if consecutive_failures >= settings.rtsp_max_consecutive_failures:
                     if frames_processed == 0:
-                        raise RuntimeError(
-                            f"RTSP stream '{safe_source}' opened but delivered no readable frames."
+                        raise PublicPipelineError(
+                            f"Stream '{safe_source}' opened but delivered no readable frames."
                         )
-                    raise RuntimeError(
-                        f"Lost connection to RTSP stream '{safe_source}' after "
-                        f"{consecutive_failures} consecutive read failures."
+                    raise PublicPipelineError(
+                        f"Lost connection to stream '{safe_source}' after repeated read failures."
                     )
                 time.sleep(0.05)
                 continue
@@ -320,7 +368,8 @@ def process_video_inspection(
                 )
 
             if source_type == "upload":
-                timestamp_seconds = frame_index / video_fps
+                pos_msec = float(cap.get(cv2.CAP_PROP_POS_MSEC) or 0.0)
+                timestamp_seconds = (pos_msec / 1000.0) if pos_msec > 0 else (frame_index / video_fps)
             else:
                 timestamp_seconds = max(0.0, time.perf_counter() - start_wall)
             duration_seconds = max(duration_seconds, timestamp_seconds)
@@ -366,6 +415,9 @@ def process_video_inspection(
                 processing_fps=processing_fps,
             )
 
+            if annotated.shape[1] != video_width or annotated.shape[0] != video_height:
+                annotated = cv2.resize(annotated, (video_width, video_height), interpolation=cv2.INTER_AREA)
+
             writer.write(annotated)
             jpeg_bytes = encode_jpeg(annotated, quality=settings.jpeg_preview_quality)
             if jpeg_bytes is not None:
@@ -390,35 +442,56 @@ def process_video_inspection(
         if stop_event.is_set():
             final_status = "stopped"
         elif frames_processed == 0:
-            raise RuntimeError(f"No readable frames were found in '{safe_source}'.")
+            raise PublicPipelineError(f"No readable frames were found in '{safe_source}'.")
         else:
             final_status = "completed"
 
-    except Exception as exc:
+    except PublicPipelineError as exc:
         final_status = "failed"
         error_message = redact_secrets_in_text(str(exc), source if source_type == "rtsp" else None)
         logger.error("Inspection %s failed (%s): %s", inspection_id, safe_source, error_message)
+    except Exception as exc:
+        final_status = "failed"
+        safe_detail = redact_secrets_in_text(str(exc), source if source_type == "rtsp" else None)
+        logger.error("Inspection %s crashed (%s): %s", inspection_id, safe_source, safe_detail)
+        error_message = "An unexpected error occurred while analyzing this footage. Please try again."
     finally:
         if cap is not None:
-            cap.release()
+            try:
+                cap.release()
+            except Exception:
+                logger.exception("Failed to release capture for %s", inspection_id)
         if writer is not None:
-            writer.release()
+            try:
+                writer.release()
+            except Exception:
+                logger.exception("Failed to release video writer for %s", inspection_id)
 
-        # Persist any buffered detections before finalizing.
         if pending_detections:
             try:
                 database.insert_detections_batch(inspection_id, pending_detections)
             except Exception:
+                flush_failed = True
                 logger.exception("Failed to flush remaining detections for %s", inspection_id)
             pending_detections.clear()
 
         if frames_processed > 0 and output_path.exists() and output_path.stat().st_size > 0:
+            output_codec, _ = _transcode_h264_faststart(output_path, output_codec)
             saved_video_path = str(output_path)
         elif output_path.exists() and frames_processed == 0:
             try:
                 output_path.unlink()
             except OSError:
                 pass
+
+        # Clean up raw uploaded source file once processing completes to bound storage use.
+        if source_type == "upload":
+            try:
+                src_path = Path(source).resolve()
+                if src_path.is_relative_to(settings.uploads_dir.resolve()) and src_path.exists():
+                    src_path.unlink()
+            except OSError:
+                logger.debug("Could not remove processed upload file %s", source)
 
         elapsed_total = max(1e-6, time.perf_counter() - start_wall)
         if frames_processed > 0:
@@ -429,17 +502,35 @@ def process_video_inspection(
         if final_status == "failed" and frames_processed == 0:
             final_duration = 0.0
 
-        database.finalize_inspection(
-            inspection_id,
-            status=final_status,
-            duration_seconds=final_duration,
-            frames_processed=frames_processed,
-            processing_fps=processing_fps,
-            inference_fps=inference_fps,
-            total_frame_detections=total_frame_detections,
-            unique_tracked_objects=len(seen_track_ids),
-            untracked_frame_detections=untracked_frame_detections,
-            annotated_video_path=saved_video_path,
-            output_codec=output_codec,
-            error_message=error_message,
-        )
+        # Reconcile totals against DB if the final batch flush failed.
+        if flush_failed:
+            try:
+                reconciled = database.get_inspection(inspection_id)
+                if reconciled is not None:
+                    total_frame_detections = reconciled["total_frame_detections"]
+                    seen_count = reconciled["unique_tracked_objects"]
+                    untracked_frame_detections = reconciled["untracked_frame_detections"]
+                else:
+                    seen_count = len(seen_track_ids)
+            except Exception:
+                seen_count = len(seen_track_ids)
+        else:
+            seen_count = len(seen_track_ids)
+
+        try:
+            database.finalize_inspection(
+                inspection_id,
+                status=final_status,
+                duration_seconds=final_duration,
+                frames_processed=frames_processed,
+                processing_fps=processing_fps,
+                inference_fps=inference_fps,
+                total_frame_detections=total_frame_detections,
+                unique_tracked_objects=seen_count,
+                untracked_frame_detections=untracked_frame_detections,
+                annotated_video_path=saved_video_path,
+                output_codec=output_codec,
+                error_message=error_message,
+            )
+        except Exception:
+            logger.exception("Failed to finalize inspection %s", inspection_id)

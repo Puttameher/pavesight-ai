@@ -70,7 +70,7 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
         <p className="mt-1 font-mono text-[10.5px] text-[var(--ps-ink-muted)]">
           {inspection
             ? `Unique tracks vs. frame hits · ${inspection.source_name}`
-            : 'Class taxonomy armed for RDD2022 checkpoints.'}
+            : 'Detectable pavement damage classes.'}
         </p>
       </div>
 
@@ -95,7 +95,7 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
                     <span className="text-[var(--ps-ink-secondary)]">{label}</span>
                   </span>
                   <span className="font-mono text-[10px] text-[var(--ps-ink-muted)] tabular-nums">
-                    {inspection ? '0' : 'ARMED'}
+                    {inspection ? '0' : 'READY'}
                   </span>
                 </div>
               ))}
@@ -104,8 +104,8 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
               <Crosshair className="h-3.5 w-3.5 shrink-0 text-[var(--ps-cobalt-ink)]" />
               <span>
                 {inspection
-                  ? 'Tracked defects populate here as frames complete.'
-                  : 'Counts render strictly from live backend inspection results.'}
+                  ? 'Tracked defects populate here as frames are analyzed.'
+                  : 'Damage counts appear automatically as footage is analyzed.'}
               </span>
             </div>
           </div>

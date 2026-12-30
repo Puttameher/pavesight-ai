@@ -111,7 +111,7 @@ class Database:
                     UPDATE inspections
                     SET status = 'failed',
                         completed_at = COALESCE(completed_at, ?),
-                        error_message = COALESCE(error_message, 'Interrupted because the backend stopped unexpectedly.')
+                        error_message = COALESCE(error_message, 'Inspection was interrupted during service maintenance. Please run it again.')
                     WHERE status IN ('queued', 'processing')
                     """,
                     (now,),
@@ -660,7 +660,7 @@ class Database:
 def create_database(settings: Any) -> Any:
     """Select Postgres when DATABASE_URL is set, otherwise fall back to local SQLite."""
     db_url = (getattr(settings, "database_url", None) or "").strip()
-    if db_url.startswith(("postgresql://", "postgres://")):
+    if db_url.lower().startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
         from app.postgres_database import PostgresDatabase
 
         return PostgresDatabase(db_url)

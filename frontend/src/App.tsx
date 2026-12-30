@@ -5,7 +5,6 @@ import {
   getHealth,
   getInspectionDetail,
   listInspections,
-  reloadModel,
   startRtspInspection,
   stopInspection,
   uploadInspection,
@@ -36,9 +35,13 @@ function parseHashRoute(hash: string): AppRoute {
     return { page: 'inspections' }
   }
   if (cleaned.startsWith('inspections/')) {
-    const id = decodeURIComponent(cleaned.slice('inspections/'.length)).trim()
-    if (id) {
-      return { page: 'inspection-detail', id }
+    try {
+      const id = decodeURIComponent(cleaned.slice('inspections/'.length)).trim()
+      if (id) {
+        return { page: 'inspection-detail', id }
+      }
+    } catch {
+      return { page: 'inspections' }
     }
     return { page: 'inspections' }
   }
@@ -73,7 +76,24 @@ function getInitialTheme(): 'light' | 'dark' {
   return 'light'
 }
 
+function getInitialTracker(): { tracker: string; pinned: boolean } {
+  try {
+    const saved = localStorage.getItem('pavesight-tracker')
+    if (
+      saved === 'botsort.yaml' ||
+      saved === 'botsort_drone.yaml' ||
+      saved === 'bytetrack.yaml'
+    ) {
+      return { tracker: saved, pinned: true }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { tracker: 'botsort.yaml', pinned: false }
+}
+
 export default function App() {
+  const initialTracker = useMemo(() => getInitialTracker(), [])
   const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(window.location.hash))
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const [health, setHealth] = useState<HealthResponse | null>(null)
@@ -85,14 +105,16 @@ export default function App() {
   const [selectedDetail, setSelectedDetail] = useState<InspectionDetail | null>(null)
   const [detailError, setDetailError] = useState<string | null>(null)
 
-  const [preferredTracker, setPreferredTracker] = useState<string>('botsort.yaml')
-  const trackerUserPinnedRef = useRef(false)
+  const [preferredTracker, setPreferredTracker] = useState<string>(initialTracker.tracker)
+  const trackerUserPinnedRef = useRef(initialTracker.pinned)
 
   const [modalOpen, setModalOpen] = useState(false)
   const [modalInitialTab, setModalInitialTab] = useState<'upload' | 'rtsp'>('upload')
   const [commandOpen, setCommandOpen] = useState(false)
 
   const userPinnedSelectionRef = useRef(false)
+  const corePollInFlightRef = useRef(false)
+  const detailTargetIdRef = useRef<string | null>(null)
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -127,6 +149,11 @@ export default function App() {
   const handleTrackerChange = useCallback((tracker: string) => {
     trackerUserPinnedRef.current = true
     setPreferredTracker(tracker)
+    try {
+      localStorage.setItem('pavesight-tracker', tracker)
+    } catch {
+      // Ignore storage errors
+    }
   }, [])
 
   const navigate = useCallback((next: AppRoute) => {
@@ -147,6 +174,8 @@ export default function App() {
   }, [])
 
   const fetchCoreState = useCallback(async () => {
+    if (corePollInFlightRef.current) return
+    corePollInFlightRef.current = true
     try {
       const [healthRes, listRes] = await Promise.all([
         getHealth(),
@@ -176,14 +205,17 @@ export default function App() {
     } catch {
       setApiOffline(true)
       setInspectionsLoaded(true)
+    } finally {
+      corePollInFlightRef.current = false
     }
   }, [])
 
   const hasActiveRun = useMemo(
     () =>
       Boolean(health?.active_inspection_id) ||
+      Boolean(health?.busy) ||
       inspections.some((item) => isInspectionActive(item.status)),
-    [health?.active_inspection_id, inspections],
+    [health?.active_inspection_id, health?.busy, inspections],
   )
 
   useEffect(() => {
@@ -197,16 +229,21 @@ export default function App() {
 
   const detailTargetId =
     route.page === 'inspection-detail' ? route.id : route.page === 'overview' ? selectedId : null
+  detailTargetIdRef.current = detailTargetId
 
   const fetchDetail = useCallback(async (id: string) => {
     try {
       const detail = await getInspectionDetail(id)
-      setSelectedDetail((prev) => (detail.id === id ? detail : prev))
-      setDetailError(null)
+      if (detailTargetIdRef.current === id) {
+        setSelectedDetail(detail)
+        setDetailError(null)
+      }
     } catch (err) {
-      setDetailError(
-        err instanceof ApiError ? err.message : 'Failed to load inspection details.',
-      )
+      if (detailTargetIdRef.current === id) {
+        setDetailError(
+          err instanceof ApiError ? err.message : 'Failed to load inspection details.',
+        )
+      }
     }
   }, [])
 
@@ -218,9 +255,12 @@ export default function App() {
     }
 
     let cancelled = false
+    let inFlight = false
     setDetailError(null)
 
     const load = async () => {
+      if (inFlight) return
+      inFlight = true
       try {
         const detail = await getInspectionDetail(detailTargetId)
         if (!cancelled) {
@@ -233,6 +273,8 @@ export default function App() {
             err instanceof ApiError ? err.message : 'Failed to load inspection details.',
           )
         }
+      } finally {
+        inFlight = false
       }
     }
 
@@ -281,12 +323,6 @@ export default function App() {
     },
     [fetchCoreState, fetchDetail],
   )
-
-  const handleReloadModel = useCallback(async () => {
-    const modelStatus = await reloadModel()
-    setHealth((prev) => (prev ? { ...prev, model: modelStatus } : prev))
-    await fetchCoreState()
-  }, [fetchCoreState])
 
   const handleSelectPreview = useCallback((id: string) => {
     userPinnedSelectionRef.current = true
@@ -371,7 +407,6 @@ export default function App() {
                 apiOffline={apiOffline}
                 preferredTracker={preferredTracker}
                 onTrackerChange={handleTrackerChange}
-                onReloadModel={handleReloadModel}
               />
             )}
           </motion.div>

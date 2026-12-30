@@ -76,7 +76,7 @@ class PostgresDatabase:
                         UPDATE public.inspections
                         SET status = 'failed',
                             completed_at = COALESCE(completed_at, %s::timestamptz),
-                            error_message = COALESCE(error_message, 'Interrupted because the backend stopped unexpectedly.')
+                            error_message = COALESCE(error_message, 'Inspection was interrupted during service maintenance. Please run it again.')
                         WHERE status IN ('queued', 'processing')
                         """,
                         (now,),

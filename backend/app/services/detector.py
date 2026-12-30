@@ -12,7 +12,6 @@ import logging
 import threading
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -23,19 +22,9 @@ from app.config import (
     get_display_name,
     is_road_damage_class_set,
 )
-from app.services.tracker import reset_ultralytics_tracker_state, resolve_tracker_config
+from app.services.tracker import reset_ultralytics_tracker_state
 
 logger = logging.getLogger(__name__)
-
-
-SETUP_INSTRUCTIONS = (
-    "Place a trained road-damage YOLO checkpoint at backend/models/best.pt "
-    "(or set MODEL_PATH in backend/.env). Expected RDD2022 classes: "
-    "D00 (Longitudinal crack), D10 (Transverse crack), D20 (Alligator crack), D40 (Pothole). "
-    "Generic COCO checkpoints (such as yolo11n.pt) are rejected because they do not detect road damage. "
-    "To prepare the RDD2022 China Drone subset, run backend/scripts/convert_voc_to_yolo.py "
-    "and fine-tune using backend/scripts/train_rdd2022.py."
-)
 
 
 @dataclass
@@ -71,141 +60,147 @@ class RoadDamageDetector:
         self._status: str = "not_configured"
         self._error_message: str | None = None
         self._device: str = "cpu"
-        self._device_label: str = "CPU"
+        self._device_label: str = "Standard CPU"
         self._cuda_available: bool = False
         self._class_names: dict[int, str] = {}
         self._active_tracker_resolved: str | None = None
 
         self.load()
 
-    def _detect_compute_device(self) -> tuple[str, str, bool]:
+    def _detect_compute_device(self) -> tuple[str, str, str, bool]:
+        """Returns (raw_torch_device, public_device_id, public_label, cuda_available)."""
         try:
             import torch
 
             if torch.cuda.is_available():
-                gpu_name = torch.cuda.get_device_name(0)
-                return "0", f"GPU ({gpu_name})", True
-            return "cpu", "CPU (CUDA unavailable)", False
+                return "0", "gpu", "GPU Accelerated", True
+            return "cpu", "cpu", "Standard CPU", False
         except Exception:
-            return "cpu", "CPU (PyTorch unavailable)", False
+            return "cpu", "cpu", "Standard CPU", False
 
     def load(self) -> dict[str, Any]:
-        """Load or reload the configured YOLO checkpoint."""
-        with self._state_lock, self._inference_lock:
-            self._model = None
-            self._class_names = {}
-            self._active_tracker_resolved = None
-            self._error_message = None
-
-            self._device, self._device_label, self._cuda_available = self._detect_compute_device()
+        """Load or reload the configured YOLO checkpoint atomically."""
+        with self._inference_lock:
+            raw_device, public_device, device_label, cuda_available = self._detect_compute_device()
             model_path = self.settings.resolved_model_path
 
+            next_model: Any = None
+            next_status = "not_configured"
+            next_error: str | None = None
+            next_classes: dict[int, str] = {}
+
             if not model_path.exists():
-                self._status = "not_configured"
-                self._error_message = (
-                    f"Model weights not found at '{self.settings.model_path}' "
-                    f"(resolved: {model_path})."
-                )
+                next_status = "not_configured"
+                next_error = "The detection engine is currently unavailable. Please try again later."
                 logger.info("Model weights missing at %s — running in not_configured mode.", model_path)
-                return self.get_status()
+            else:
+                try:
+                    from ultralytics import YOLO
 
-            try:
-                from ultralytics import YOLO
+                    model = YOLO(str(model_path))
+                    raw_names = getattr(model, "names", {})
+                    if isinstance(raw_names, list):
+                        parsed_names = {idx: str(name) for idx, name in enumerate(raw_names)}
+                    elif isinstance(raw_names, dict):
+                        parsed_names = {int(k): str(v) for k, v in raw_names.items()}
+                    else:
+                        parsed_names = {}
 
-                model = YOLO(str(model_path))
-                raw_names = getattr(model, "names", {})
-                if isinstance(raw_names, list):
-                    parsed_names = {idx: str(name) for idx, name in enumerate(raw_names)}
-                elif isinstance(raw_names, dict):
-                    parsed_names = {int(k): str(v) for k, v in raw_names.items()}
-                else:
-                    parsed_names = {}
-
-                compatible, matched = is_road_damage_class_set(
-                    parsed_names,
-                    allow_custom=self.settings.allow_custom_class_names,
-                )
-                self._class_names = parsed_names
-
-                if not compatible:
-                    self._status = "unsupported_classes"
-                    sample_names = ", ".join(list(parsed_names.values())[:8]) or "none"
-                    self._error_message = (
-                        f"Checkpoint '{model_path.name}' exposes {len(parsed_names)} classes "
-                        f"({sample_names}), none of which match supported road-damage classes "
-                        f"({', '.join(EXPECTED_DAMAGE_CLASSES.keys())}). "
-                        "Refusing to run fake road-damage inference with a non-road-damage model."
+                    compatible, matched = is_road_damage_class_set(
+                        parsed_names,
+                        allow_custom=self.settings.allow_custom_class_names,
                     )
-                    logger.warning("Rejected incompatible checkpoint %s: %s", model_path, self._error_message)
-                    return self.get_status()
+                    next_classes = parsed_names
 
-                self._model = model
-                self._status = "loaded"
-                logger.info(
-                    "Loaded road-damage model %s on %s with matched classes: %s",
-                    model_path.name,
-                    self._device_label,
-                    ", ".join(matched),
-                )
-            except Exception as exc:
-                self._status = "error"
-                self._error_message = f"Failed to load model weights '{model_path.name}': {exc}"
-                logger.exception("Failed to load model weights from %s", model_path)
+                    if not compatible:
+                        next_status = "unsupported_classes"
+                        next_error = "The detection engine is currently incompatible or unavailable."
+                        logger.warning(
+                            "Rejected incompatible checkpoint %s (%d classes).",
+                            model_path,
+                            len(parsed_names),
+                        )
+                    else:
+                        next_model = model
+                        next_status = "loaded"
+                        logger.info(
+                            "Loaded road-damage model %s on %s with matched classes: %s",
+                            model_path.name,
+                            device_label,
+                            ", ".join(matched),
+                        )
+                except Exception:
+                    next_status = "error"
+                    next_error = "The detection engine failed to initialize. Please try again later."
+                    logger.exception("Failed to load model weights from %s", model_path)
+
+            with self._state_lock:
+                self._raw_device = raw_device
+                self._device = public_device
+                self._device_label = device_label
+                self._cuda_available = cuda_available
+                self._model = next_model
+                self._class_names = next_classes
+                self._status = next_status
+                self._error_message = next_error
+                self._active_tracker_resolved = None
 
             return self.get_status()
 
     @property
     def is_ready(self) -> bool:
-        return self._status == "loaded" and self._model is not None
+        with self._state_lock:
+            return self._status == "loaded" and self._model is not None
 
     @property
     def checkpoint_filename(self) -> str:
-        return self.settings.resolved_model_path.name
+        return "YOLO11n · RDD2022"
 
     def get_status(self) -> dict[str, Any]:
-        """Return a serializable diagnostic snapshot of model readiness."""
-        model_path: Path = self.settings.resolved_model_path
-        supported_classes = {str(idx): name for idx, name in sorted(self._class_names.items())}
-        display_names = {name: get_display_name(name) for name in self._class_names.values()}
+        """Return a public-safe snapshot of engine readiness (no internal paths)."""
+        with self._state_lock:
+            status = self._status
+            loaded = status == "loaded" and self._model is not None
+            device = self._device
+            device_label = self._device_label
+            cuda_available = self._cuda_available
+            class_names = dict(self._class_names)
+            error_message = self._error_message
 
-        try:
-            tracker_resolved = resolve_tracker_config(self.settings.tracker)
-        except ValueError:
-            tracker_resolved = self.settings.tracker
+        supported_classes = {str(idx): name for idx, name in sorted(class_names.items())}
+        display_names = {name: get_display_name(name) for name in class_names.values()}
 
         return {
-            "status": self._status,
-            "configured_path": self.settings.model_path,
-            "resolved_path": str(model_path),
-            "checkpoint_filename": model_path.name,
-            "exists": model_path.exists(),
-            "loaded": self.is_ready,
-            "device": self._device,
-            "device_label": self._device_label,
-            "cuda_available": self._cuda_available,
+            "status": status,
+            "loaded": loaded,
+            "device": device,
+            "device_label": device_label,
+            "cuda_available": cuda_available,
             "tracker": self.settings.tracker,
-            "tracker_resolved": tracker_resolved,
             "confidence_threshold": self.settings.confidence_threshold,
             "inference_image_size": self.settings.inference_image_size,
             "frame_sample_fps": self.settings.frame_sample_fps,
             "supported_classes": supported_classes,
             "class_display_names": display_names,
             "expected_classes": dict(EXPECTED_DAMAGE_CLASSES),
-            "error_message": self._error_message,
-            "setup_instructions": SETUP_INSTRUCTIONS,
+            "error_message": error_message,
         }
 
     def ensure_ready(self) -> None:
         """Raise ModelNotReadyError if inference cannot run safely."""
-        if self.is_ready:
-            return
+        with self._state_lock:
+            if self._status == "loaded" and self._model is not None:
+                return
+            status = self._status
+            error_message = self._error_message
+
         code_map = {
             "not_configured": "MODEL_NOT_CONFIGURED",
             "unsupported_classes": "MODEL_UNSUPPORTED_CLASSES",
             "error": "MODEL_LOAD_ERROR",
         }
-        code = code_map.get(self._status, "MODEL_NOT_CONFIGURED")
-        message = self._error_message or "Road-damage model weights are not loaded."
+        code = code_map.get(status, "MODEL_NOT_CONFIGURED")
+        message = error_message or "The detection engine is currently unavailable. Please try again later."
         raise ModelNotReadyError(message, error_code=code)
 
     def reset_tracker(self) -> None:
@@ -225,18 +220,17 @@ class RoadDamageDetector:
         image_size: int,
         tracker_config: str,
     ) -> tuple[list[DetectionPrediction], float]:
-        """Run YOLO detection + BoT-SORT/ByteTrack tracking on a single BGR frame.
-
-        Returns (predictions, inference_duration_seconds).
-        """
+        """Run YOLO detection + BoT-SORT/ByteTrack tracking on a single BGR frame."""
         self.ensure_ready()
 
         with self._inference_lock:
-            model = self._model
+            with self._state_lock:
+                model = self._model
+                raw_device = getattr(self, "_raw_device", "cpu")
+                class_names = dict(self._class_names)
             if model is None:
-                raise ModelNotReadyError("Model is no longer loaded.")
+                raise ModelNotReadyError("The detection engine is temporarily unavailable. Please try again.")
 
-            # Force a fresh tracker if tracker configuration changed mid-process.
             if self._active_tracker_resolved is not None and self._active_tracker_resolved != tracker_config:
                 reset_ultralytics_tracker_state(model)
 
@@ -247,7 +241,7 @@ class RoadDamageDetector:
                 tracker=tracker_config,
                 conf=confidence_threshold,
                 imgsz=image_size,
-                device=self._device,
+                device=raw_device,
                 verbose=False,
             )
             inference_elapsed = time.perf_counter() - start_t
@@ -272,7 +266,7 @@ class RoadDamageDetector:
 
             predictions: list[DetectionPrediction] = []
             for coords, conf, cls_id, track_id in zip(xyxy_list, conf_list, cls_list, id_list):
-                class_name = self._class_names.get(int(cls_id), str(cls_id))
+                class_name = class_names.get(int(cls_id), str(cls_id))
                 predictions.append(
                     DetectionPrediction(
                         class_id=int(cls_id),

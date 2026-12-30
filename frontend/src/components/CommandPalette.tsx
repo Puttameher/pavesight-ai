@@ -81,7 +81,7 @@ export function CommandPalette({
       {
         id: 'nav-model',
         group: 'Navigate',
-        label: 'Model Lab & Diagnostics',
+        label: 'Models & Capabilities',
         meta: '#model',
         icon: Cpu,
         action: () => onNavigate({ page: 'model' }),

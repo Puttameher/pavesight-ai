@@ -1,7 +1,7 @@
 export interface EmergingModelSpec {
   id: 'yolo11n-rdd2022' | 'botsort-drone' | 'bytetrack' | 'china-drone-ft'
   indexLabel: string
-  category: 'DETECTOR' | 'TRACKER' | 'FINE-TUNE'
+  category: 'DETECTOR' | 'TRACKER' | 'AERIAL'
   title: string
   shortTag: string
   summary: string
@@ -11,15 +11,12 @@ export interface EmergingModelSpec {
   trackerValue?: string
   specs: Array<{ label: string; value: string }>
   highlights: string[]
-  commandLabel: string
-  command: string
-  commandNote: string
+  bestFor: string
 }
 
 /**
- * Grounded directly in MODEL_CARD.md, backend/configs/, and backend/scripts/.
- * Zero fabricated live telemetry — metrics reflect upstream published figures
- * or measured local repo specs.
+ * User-facing overview of PaveSight AI's detection models, tracking modes,
+ * and aerial optimization capabilities. Zero internal paths or dev jargon.
  */
 export const EMERGING_MODELS: EmergingModelSpec[] = [
   {
@@ -27,107 +24,120 @@ export const EMERGING_MODELS: EmergingModelSpec[] = [
     indexLabel: '#1',
     category: 'DETECTOR',
     title: 'YOLO11n · RDD2022',
-    shortTag: 'Solenvo / 5.5 MB',
+    shortTag: '4-Class Road Damage',
     summary:
-      'Single-stage road-damage backbone trained on 30,651 multi-country RDD2022 frames to isolate D00, D10, D20, and D40 surface defects at 640×640.',
+      'High-efficiency vision detector trained across 30,651 road survey images to locate longitudinal cracks, transverse cracks, alligator cracking, and potholes in a single pass.',
     artwork: '/assets/model-yolo-engrave.jpg',
     artworkAlt: 'Cobalt engraving of perspective asphalt road decomposed into detection planes',
     visualMotif: 'planes',
     specs: [
-      { label: 'Input size', value: '640×640 px' },
+      { label: 'Resolution', value: '640×640 px' },
       { label: 'Val / Test mAP@50', value: '53.3% / 55.7%' },
-      { label: 'Taxonomy', value: 'D00 D10 D20 D40' },
-      { label: 'License', value: 'AGPL-3.0' },
+      { label: 'Defect classes', value: 'D00 D10 D20 D40' },
+      { label: 'Model footprint', value: 'Lightweight (5.5 MB)' },
     ],
     highlights: [
-      'Inspects checkpoint class names on load and rejects generic COCO weights automatically.',
-      'Upstream Solenvo weights use EMA scheduling across 24 epochs on an NVIDIA A100.',
-      'Compatible with optional D50 Repair patch class when supplied by custom weights.',
+      'Detects four core pavement distress types with calibrated confidence scores.',
+      'Outputs pixel-accurate bounding boxes exported cleanly to CSV, JSON, and annotated video.',
+      'Designed specifically for road inspection rather than generic everyday object recognition.',
     ],
-    commandLabel: 'Fetch verified checkpoint (PowerShell)',
-    command:
-      'curl.exe -fL "https://huggingface.co/Solenvo/yolo11n-rdd2022/resolve/main/yolo11n-rdd2022.pt" -o "backend/models/best.pt"',
-    commandNote: 'SHA-256: D262EA5C4F834CC39E3FCAF6C63B5C00012AA69B48B1F2B5D4FCEF561162A598',
+    bestFor: 'Day-to-day road surveys, highway corridors, and municipal defect audits.',
   },
   {
     id: 'botsort-drone',
     indexLabel: '#2',
     category: 'TRACKER',
     title: 'BoT-SORT Drone',
-    shortTag: 'sparseOptFlow GMC',
+    shortTag: 'Motion-Compensated',
     summary:
-      'Aerial-tuned tracker configuration combining Kalman state prediction with sparse optical-flow Global Motion Compensation to hold track IDs through UAV pans.',
+      'Aerial-tuned multi-object tracker using sparse optical-flow camera stabilization to keep crack and pothole IDs locked while a drone pans, drifts, or rotates.',
     artwork: '/assets/model-botsort-engrave.jpg',
     artworkAlt: 'Cobalt engraving of optical-flow motion vector arrows across curved aerial highway',
     visualMotif: 'flow',
     trackerValue: 'botsort_drone.yaml',
     specs: [
-      { label: 'Config preset', value: 'botsort_drone.yaml' },
-      { label: 'Motion comp.', value: 'sparseOptFlow' },
-      { label: 'Re-ID head', value: 'Disabled (fast)' },
-      { label: 'Smoke test', value: '15 hits → 1 ID' },
+      { label: 'Mode', value: 'Aerial GMC' },
+      { label: 'Stabilization', value: 'Optical Flow' },
+      { label: 'Speed profile', value: 'Balanced' },
+      { label: 'Deduplication', value: 'High stability' },
     ],
     highlights: [
-      'Compensates for camera translation and yaw so cracks are not double-counted across frames.',
-      'Local smoke test on Norway_000891 pan consolidated 15 frame detections into 1 unique object.',
-      'Resets Kalman and tracker memory cleanly between every inspection run.',
+      'Prevents the same crack or pothole from being counted repeatedly across moving frames.',
+      'Maintains consistent track IDs during altitude shifts, wind sway, and panning turns.',
+      'Combines frame-level hits into clean, deduplicated per-defect totals automatically.',
     ],
-    commandLabel: 'Config path',
-    command: 'backend/configs/botsort_drone.yaml',
-    commandNote: 'Activate directly inside the Overview capture parameters dock.',
+    bestFor: 'Moving drone flyovers, curved highways, and handheld or vehicle-mounted sweeps.',
   },
   {
     id: 'bytetrack',
     indexLabel: '#3',
     category: 'TRACKER',
     title: 'ByteTrack',
-    shortTag: 'High-speed assoc.',
+    shortTag: 'High-Speed Tracking',
     summary:
-      'Pure-motion two-stage box association pairing high- and low-confidence detections for maximum CPU throughput on steady or nadir-locked survey corridors.',
+      'Fast two-stage motion tracker engineered for minimal processing overhead on smooth, steady, or fixed-angle road inspection feeds.',
     artwork: '/assets/model-bytetrack-engrave.jpg',
     artworkAlt: 'Cobalt engraving of sequential frame windows connected by association diagonals',
     visualMotif: 'trajectory',
     trackerValue: 'bytetrack.yaml',
     specs: [
-      { label: 'Config preset', value: 'bytetrack.yaml' },
-      { label: 'Association', value: 'Two-stage IoU' },
-      { label: 'Compute cost', value: 'Lowest latency' },
-      { label: 'Best for', value: 'Stable camera feeds' },
+      { label: 'Mode', value: 'Two-Stage IoU' },
+      { label: 'Stabilization', value: 'Pure Motion' },
+      { label: 'Speed profile', value: 'Fastest' },
+      { label: 'Deduplication', value: 'Steady feeds' },
     ],
     highlights: [
-      'Skips optical-flow warping overhead for faster CPU-only frame throughput benchmarking.',
-      'Retains low-score occluded cracks across brief shadow transitions before dropping tracks.',
-      'Majority-votes class labels per track ID when aggregating inspection summaries.',
+      'Maximizes throughput when processing long highway recordings on standard hardware.',
+      'Recovers temporarily occluded cracks during brief shadow passes or lighting dips.',
+      'Uses majority-vote classification per track ID for consistent report labels.',
     ],
-    commandLabel: 'Config path',
-    command: 'bytetrack.yaml',
-    commandNote: 'Built-in Ultralytics preset selectable for comparative inspection runs.',
+    bestFor: 'Long dashcam clips, tripod cameras, and rapid first-pass corridor screening.',
   },
   {
     id: 'china-drone-ft',
     indexLabel: '#4',
-    category: 'FINE-TUNE',
-    title: 'China Drone FT',
-    shortTag: 'VOC → YOLO aerial',
+    category: 'AERIAL',
+    title: 'Aerial Drone Profile',
+    shortTag: 'Overhead Perspective',
     summary:
-      'Reproducible fine-tuning workflow converting RDD2022 China Drone Pascal VOC XML annotations into YOLO format tailored for true overhead drone altitude.',
+      'Domain-adaptation roadmap tuned for nadir and oblique UAV imagery from the RDD2022 China Drone dataset, closing the gap between street-level and bird’s-eye pavement views.',
     artwork: '/assets/model-drone-engrave.jpg',
     artworkAlt: 'Cobalt technical engraving of a survey quadcopter scanning an aerial interchange',
     visualMotif: 'scancone',
     specs: [
-      { label: 'Dataset subset', value: 'RDD2022 China Drone' },
-      { label: 'Source format', value: 'Pascal VOC XML' },
-      { label: 'License', value: 'CC BY-SA 4.0' },
-      { label: 'Target install', value: 'backend/models/best.pt' },
+      { label: 'Dataset', value: 'RDD2022 Aerial' },
+      { label: 'Viewpoint', value: 'Nadir / Oblique' },
+      { label: 'Target', value: 'Fine pavement cracks' },
+      { label: 'Status', value: 'Planned' },
     ],
     highlights: [
-      'Closes the domain gap between street-level RDD2022 views and nadir/oblique UAV imagery.',
-      'Deterministic 80/20 train/validation split using seed 42 for repeatable benchmarks.',
-      'Automatically installs the resulting best.pt checkpoint straight into the backend slot.',
+      'Addresses thin surface fractures viewed from higher altitudes where scale shrinks sharply.',
+      'Supports balanced cross-altitude evaluation across dry, weathered, and patched asphalt.',
+      'Pairs naturally with BoT-SORT Drone stabilization for wide-area highway mapping.',
     ],
-    commandLabel: 'Convert XML labels & train',
-    command:
-      'python backend/scripts/convert_voc_to_yolo.py --source-dir datasets/RDD2022/China_Drone/train --output-dir datasets/rdd2022_china_drone_yolo --val-ratio 0.2 --seed 42',
-    commandNote: 'Follow with backend/scripts/train_rdd2022.py on CUDA GPU or cloud notebook.',
+    bestFor: 'High-altitude UAV mapping and specialized municipal asphalt surveys.',
   },
 ]
+
+export const DAMAGE_TAXONOMY_INFO = [
+  {
+    code: 'D00',
+    name: 'Longitudinal crack',
+    description: 'Linear fracture running parallel to the lane centerline or wheel path.',
+  },
+  {
+    code: 'D10',
+    name: 'Transverse crack',
+    description: 'Crack extending perpendicular across the road width, often from thermal stress.',
+  },
+  {
+    code: 'D20',
+    name: 'Alligator crack',
+    description: 'Interconnected fatigue cracking forming a mesh or scaly pattern under heavy load.',
+  },
+  {
+    code: 'D40',
+    name: 'Pothole',
+    description: 'Localized bowl-shaped depression where asphalt surface material has broken away.',
+  },
+] as const

@@ -157,7 +157,7 @@ export function InspectionTable({
                         </a>
                         {item.annotated_video_available && (
                           <a
-                            href={getAnnotatedVideoUrl(item.id)}
+                            href={getAnnotatedVideoUrl(item.id, true)}
                             title="Download annotated MP4"
                             aria-label={`Download annotated MP4 for ${item.source_name}`}
                             className="ps-row-action inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] text-[var(--ps-ink-secondary)] hover:border-[var(--ps-cobalt)] hover:text-[var(--ps-cobalt-ink)]"

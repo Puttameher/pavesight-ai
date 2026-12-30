@@ -24,6 +24,7 @@ import {
   formatInteger,
   formatPercent,
   getFileExtension,
+  getTrackerDisplayName,
   isInspectionActive,
   isModelErrorCode,
 } from '../utils/format'
@@ -52,21 +53,17 @@ function getStandbyModelPill(model: ModelStatusResponse | null): { label: string
     return { label: 'SYSTEM INIT', dot: 'bg-[var(--ps-ink-muted)]' }
   }
   switch (model.status) {
-    case 'loaded': {
-      const cleanName = model.checkpoint_filename
-        ? model.checkpoint_filename.replace(/\.pt$/i, '').toUpperCase()
-        : 'MODEL'
+    case 'loaded':
       return {
-        label: `${cleanName} · ${model.device.toUpperCase()}`,
+        label: `ENGINE READY · ${model.cuda_available ? 'GPU' : 'CPU'}`,
         dot: 'bg-[var(--ps-ok)]',
       }
-    }
     case 'not_configured':
-      return { label: 'WEIGHTS NEEDED', dot: 'bg-[var(--ps-warn)]' }
+      return { label: 'ENGINE UNAVAILABLE', dot: 'bg-[var(--ps-warn)]' }
     case 'unsupported_classes':
-      return { label: 'CLASS MISMATCH', dot: 'bg-[var(--ps-d20)]' }
+      return { label: 'INCOMPATIBLE', dot: 'bg-[var(--ps-d20)]' }
     case 'error':
-      return { label: 'MODEL ERROR', dot: 'bg-[var(--ps-err)]' }
+      return { label: 'ENGINE ERROR', dot: 'bg-[var(--ps-err)]' }
   }
 }
 
@@ -513,8 +510,8 @@ export function VideoWorkspace({
                   Waiting for live video frames
                 </p>
                 <p className="mt-1 max-w-sm text-[12px] text-[#b4badd]">
-                  The MJPEG stream interrupted or is still initializing. Telemetry updates will
-                  continue automatically.
+                  The live video feed was interrupted or is still initializing. Updates will
+                  resume automatically.
                 </p>
               </div>
             ) : (
@@ -660,7 +657,7 @@ export function VideoWorkspace({
                 <span>{standbyModelPill.label}</span>
                 <span className="opacity-35">|</span>
                 <span className={standbyMode === 'aerial' ? 'text-[#7d96ff]' : 'text-[var(--ps-cobalt-ink)]'}>
-                  {preferredTracker.replace('.yaml', '')}
+                  {getTrackerDisplayName(preferredTracker)}
                 </span>
               </div>
 
@@ -743,7 +740,7 @@ export function VideoWorkspace({
               onClick={onOpenModelStatus}
               className="shrink-0 font-mono text-[10.5px] font-medium tracking-[0.06em] uppercase underline underline-offset-2"
             >
-              Open Model Lab
+              Open Engine Status
             </button>
           )}
         </div>

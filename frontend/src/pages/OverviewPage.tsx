@@ -72,15 +72,14 @@ export function OverviewPage({
           </p>
         </section>
 
-        {/* Honest backend/model state notices */}
+        {/* Service & engine status notices */}
         {apiOffline && (
           <div className="panel-sheet flex flex-wrap items-center justify-between gap-2 border-l-[3px] border-l-[var(--ps-err)] px-4 py-2 text-[12px] text-[var(--ps-err)]">
             <span className="flex items-center gap-2">
               <WifiOff className="h-3.5 w-3.5 shrink-0" />
               <span>
-                Backend API unreachable — start FastAPI on{' '}
-                <code className="font-mono text-[11px]">127.0.0.1:8000</code> to stream live
-                inference. Model Lab &amp; controls remain ready to explore.
+                Inspection service is temporarily unavailable — reconnecting automatically. You can
+                still browse models and tracking presets below.
               </span>
             </span>
           </div>
@@ -95,8 +94,7 @@ export function OverviewPage({
               </span>
               <span className="text-[var(--ps-rule-strong)]">·</span>
               <span className="truncate text-[var(--ps-ink-secondary)]">
-                {model.error_message ??
-                  'Place trained RDD2022 weights at backend/models/best.pt to enable inference.'}
+                The detection engine is currently unavailable. Please try again shortly.
               </span>
             </div>
             <button
@@ -104,7 +102,7 @@ export function OverviewPage({
               onClick={onOpenModelStatus}
               className="btn-outline-editorial h-7 shrink-0 px-2.5 font-mono text-[10px] tracking-[0.06em] uppercase"
             >
-              <span>Configure</span>
+              <span>Engine status</span>
               <ArrowRight className="h-3 w-3" />
             </button>
           </div>

@@ -45,7 +45,7 @@ steps:
       - --min-instances=0
       - --max-instances=1
       - --no-cpu-throttling
-      - --set-env-vars=MODEL_PATH=/app/models/best.pt,CORS_ORIGINS=https://pavesight-ai.vercel.app
+      - --update-env-vars=MODEL_PATH=/app/models/best.pt,CORS_ORIGINS=https://pavesight-ai.vercel.app,BLOCK_PRIVATE_RTSP_IPS=true
 
 images:
   - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${BUILD_ID}

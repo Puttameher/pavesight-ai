@@ -35,6 +35,9 @@ import {
   formatTimestamp,
   getClassColor,
   getClassDisplayName,
+  getModelDisplayName,
+  getTrackerDisplayName,
+  getVideoFormatLabel,
   isInspectionActive,
 } from '../utils/format'
 import { AnimatedNumber } from '../utils/motion'
@@ -229,7 +232,7 @@ export function InspectionDetailPage({
           </a>
           {inspection.annotated_video_available && (
             <motion.a
-              href={getAnnotatedVideoUrl(inspection.id)}
+              href={getAnnotatedVideoUrl(inspection.id, true)}
               whileTap={{ scale: 0.97 }}
               className="btn-cobalt h-8.5 px-3.5 font-mono text-[10.5px] tracking-[0.07em] uppercase"
             >
@@ -301,13 +304,13 @@ export function InspectionDetailPage({
 
         <div className="px-4 py-2.5">
           <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
-            Resolution / Codec
+            Resolution / Format
           </div>
           <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[var(--ps-ink)] tabular-nums">
             {inspection.video_width && inspection.video_height
               ? `${inspection.video_width}×${inspection.video_height}`
               : '—'}{' '}
-            · {inspection.output_codec ?? '—'}
+            · {getVideoFormatLabel(inspection.output_codec)}
           </div>
         </div>
 
@@ -315,9 +318,11 @@ export function InspectionDetailPage({
           <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
             Model / Conf / FPS
           </div>
-          <div className="mt-1 truncate font-mono text-[12px] font-medium text-[var(--ps-ink)] tabular-nums">
-            {inspection.model_checkpoint ?? '—'} · {inspection.confidence_threshold.toFixed(2)} ·{' '}
-            {inspection.frame_sample_fps}
+          <div className="mt-1 font-mono text-[11.5px] leading-snug font-medium text-[var(--ps-ink)] tabular-nums">
+            {getModelDisplayName(inspection.model_checkpoint)}
+          </div>
+          <div className="font-mono text-[10px] leading-tight text-[var(--ps-ink-muted)] tabular-nums">
+            {inspection.confidence_threshold.toFixed(2)} conf · {inspection.frame_sample_fps} fps
           </div>
         </div>
       </section>
@@ -330,7 +335,7 @@ export function InspectionDetailPage({
               {active ? 'Live Annotated Stream' : 'Annotated Recording'}
             </span>
             <span className="font-mono text-[10.5px] text-[var(--ps-ink-muted)] tabular-nums">
-              {inspection.tracker}
+              {getTrackerDisplayName(inspection.tracker)}
               {inspection.progress_percent !== null && active
                 ? ` · ${formatPercent(inspection.progress_percent, 0)}`
                 : ''}
@@ -340,7 +345,7 @@ export function InspectionDetailPage({
             {active ? (
               streamError ? (
                 <div className="flex h-full items-center justify-center px-6 text-center font-mono text-[12px] text-[#b4badd]">
-                  Waiting for live MJPEG stream frames...
+                  Waiting for live video frames...
                 </div>
               ) : (
                 <img
@@ -439,11 +444,11 @@ export function InspectionDetailPage({
             <dl className="text-[12px]">
               {[
                 { label: 'Input source', value: inspection.source_type.toUpperCase() },
-                { label: 'Tracker', value: inspection.tracker },
-                { label: 'Model checkpoint', value: inspection.model_checkpoint ?? '—' },
+                { label: 'Tracker', value: getTrackerDisplayName(inspection.tracker) },
+                { label: 'Detection model', value: getModelDisplayName(inspection.model_checkpoint) },
                 { label: 'Confidence threshold', value: inspection.confidence_threshold.toFixed(2) },
-                { label: 'Target sample FPS', value: `${inspection.frame_sample_fps} fps` },
-                { label: 'Video encoder codec', value: inspection.output_codec ?? '—' },
+                { label: 'Target sample rate', value: `${inspection.frame_sample_fps} fps` },
+                { label: 'Video format', value: getVideoFormatLabel(inspection.output_codec) },
               ].map((item) => (
                 <div
                   key={item.label}

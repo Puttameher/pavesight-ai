@@ -5,7 +5,6 @@ import type {
   InspectionStatus,
   InspectionSummary,
   InspectionTuningOptions,
-  ModelStatusResponse,
   PaginatedDetectionsResponse,
   RtspInspectionPayload,
   SourceType,
@@ -54,11 +53,6 @@ async function parseError(response: Response): Promise<ApiError> {
       if (typeof body.error_code === 'string' && body.error_code.trim()) {
         errorCode = body.error_code
       }
-    } else {
-      const text = await response.text()
-      if (text.trim()) {
-        detail = text.trim()
-      }
     }
   } catch {
     // Keep fallback status message when response body cannot be parsed.
@@ -74,8 +68,8 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   } catch (err) {
     const message =
       err instanceof Error && err.message
-        ? `Unable to reach backend API (${err.message}). Verify the FastAPI server is running.`
-        : 'Unable to reach backend API. Verify the FastAPI server is running.'
+        ? 'Unable to reach the inspection service right now. Please try again in a moment.'
+        : 'Unable to reach the inspection service right now. Please try again.'
     throw new ApiError(message, 0, 'NETWORK_ERROR')
   }
 
@@ -87,12 +81,6 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function getHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/api/health')
-}
-
-export async function reloadModel(): Promise<ModelStatusResponse> {
-  return requestJson<ModelStatusResponse>('/api/model/reload', {
-    method: 'POST',
-  })
 }
 
 export interface ListInspectionsParams {
@@ -190,6 +178,7 @@ export function getJsonReportUrl(id: string): string {
   return buildUrl(`/api/inspections/${encodeURIComponent(id)}/report.json`)
 }
 
-export function getAnnotatedVideoUrl(id: string): string {
-  return buildUrl(`/api/inspections/${encodeURIComponent(id)}/annotated.mp4`)
+export function getAnnotatedVideoUrl(id: string, download = false): string {
+  const base = buildUrl(`/api/inspections/${encodeURIComponent(id)}/annotated.mp4`)
+  return download ? `${base}?download=1` : base
 }

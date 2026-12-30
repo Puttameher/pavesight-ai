@@ -17,6 +17,8 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
     setPreviewFailed(false)
   }, [inspection.id, inspection.annotated_video_available, inspection.completed_at])
 
+  const hasPreviewCandidate =
+    inspection.annotated_video_available || inspection.frames_processed > 0
   const videoUrl = getAnnotatedVideoUrl(inspection.id)
   const previewUrl = getPreviewUrl(
     inspection.id,
@@ -44,7 +46,7 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
 
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#090b1f] text-[#f2f3f8]">
-      {!previewFailed && (
+      {hasPreviewCandidate && !previewFailed && (
         <img
           src={previewUrl}
           alt={`Preview frame for ${inspection.source_name}`}
@@ -70,7 +72,7 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
 
         <p className="mt-1.5 text-[12px] leading-relaxed text-[#b4badd]">
           {inspection.annotated_video_available
-            ? `The recorded file uses codec "${inspection.output_codec ?? 'unknown'}" (commonly mp4v), which some Chromium builds cannot decode inline. Download the MP4 to view it locally.`
+            ? 'Your browser cannot play this recorded video format inline. Download the MP4 file to watch it in your media player.'
             : inspection.error_message
               ? inspection.error_message
               : 'This inspection ended before an annotated video file could be finalized.'}
@@ -78,7 +80,7 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
 
         {inspection.annotated_video_available && (
           <motion.a
-            href={videoUrl}
+            href={getAnnotatedVideoUrl(inspection.id, true)}
             whileTap={{ scale: 0.97 }}
             className="btn-cobalt mt-4 h-8.5 px-4 font-mono text-[10.5px] tracking-[0.07em] uppercase"
           >

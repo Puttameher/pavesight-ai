@@ -49,7 +49,6 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
       1,
       ...sorted.map((p) => Math.max(p.frame_detections, p.unique_new_tracks)),
     )
-    // Pick a clean uniform integer step across 3 intervals so Y ticks are always evenly spaced (e.g. 0, 2, 4, 6).
     const step = rawMax <= 3 ? 1 : Math.ceil(rawMax / 3)
     const niceMax = step * 3
     const innerW = CHART_WIDTH - PAD_LEFT - PAD_RIGHT
@@ -77,7 +76,7 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
     const uniqueLine = buildSmoothLine(uniqueCoords)
     const uniqueArea = buildSmoothArea(uniqueCoords, baselineY)
 
-    const uniqueYTicks = [0, 1, 2, 3].map((i) => ({
+    const yTicks = [0, 1, 2, 3].map((i) => ({
       value: i * step,
       y: yFor(i * step),
     }))
@@ -102,7 +101,7 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
       frameArea,
       uniqueLine,
       uniqueArea,
-      yTicks: uniqueYTicks,
+      yTicks,
       xTicks,
       innerW,
       innerH,
@@ -115,27 +114,32 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
   const tooltipLeftPct = hovered ? Math.min(82, Math.max(18, (hovered.x / CHART_WIDTH) * 100)) : 50
 
   return (
-    <section className="panel-frame overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-2.5">
+    <section className="panel-sheet overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ps-rule)] px-4 py-2.5">
         <div>
-          <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-            Detections over time
-          </h2>
-          <p className="mt-0.5 text-[11px] text-[#5A6672]">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[var(--ps-cobalt-ink)] uppercase">
+              // Series
+            </span>
+            <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
+              Detections Over Time
+            </h2>
+          </div>
+          <p className="mt-0.5 text-[11.5px] text-[var(--ps-ink-muted)]">
             Per-second frame detections compared with newly tracked unique objects.
           </p>
         </div>
-        <div className="flex items-center gap-4 font-mono text-[10.5px] text-[#8E9AA6] tabular-nums">
+        <div className="flex items-center gap-4 font-mono text-[10px] text-[var(--ps-ink-secondary)] uppercase tabular-nums">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-3 rounded-[1px] bg-[#C6F135]" />
-            Frame detections
+            <span className="h-[2px] w-3.5 bg-[var(--ps-cobalt-ink)]" />
+            Frame hits
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-3 rounded-[1px] bg-[#5EC8D8]" />
-            New unique tracks
+            <span className="h-[2px] w-3.5 bg-[var(--ps-d20)]" />
+            Unique IDs
           </span>
           {chart && (
-            <span className="hidden text-[#5A6672] sm:inline">
+            <span className="hidden text-[var(--ps-ink-muted)] sm:inline">
               {chart.points.length}s window
             </span>
           )}
@@ -143,7 +147,7 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
       </div>
 
       {!chart ? (
-        <div className="flex h-[180px] items-center justify-center px-4 text-[12px] text-[#5A6672]">
+        <div className="flex h-[180px] items-center justify-center px-4 font-mono text-[11.5px] text-[var(--ps-ink-muted)]">
           No timeline data recorded for this inspection.
         </div>
       ) : (
@@ -157,15 +161,17 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                 exit={{ opacity: 0, y: 2 }}
                 transition={{ duration: 0.12, ease: EASE_OUT_EXPO }}
                 style={{ left: `${tooltipLeftPct}%` }}
-                className="glass-dock pointer-events-none absolute top-2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-[5px] border border-white/[0.14] px-2.5 py-1 font-mono text-[10.5px] whitespace-nowrap shadow-xl tabular-nums"
+                className="panel-dock pointer-events-none absolute top-2 z-20 flex -translate-x-1/2 items-center gap-3 px-2.5 py-1 font-mono text-[10.5px] whitespace-nowrap tabular-nums"
               >
-                <span className="text-[#8E9AA6]">t={formatTimestamp(hovered.time_second)}</span>
-                <span className="inline-flex items-center gap-1 text-[#C6F135]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#C6F135]" />
+                <span className="text-[var(--ps-ink-muted)]">
+                  t={formatTimestamp(hovered.time_second)}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[var(--ps-cobalt-ink)]">
+                  <span className="h-1.5 w-1.5 rounded-[1px] bg-[var(--ps-cobalt-ink)]" />
                   {formatInteger(hovered.frame_detections)} frame
                 </span>
-                <span className="inline-flex items-center gap-1 text-[#5EC8D8]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#5EC8D8]" />
+                <span className="inline-flex items-center gap-1 text-[var(--ps-d20)]">
+                  <span className="h-1.5 w-1.5 rounded-[1px] bg-[var(--ps-d20)]" />
                   {formatInteger(hovered.unique_new_tracks)} unique
                 </span>
               </motion.div>
@@ -180,17 +186,16 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
             onMouseLeave={() => setHoveredIdx(null)}
           >
             <defs>
-              <linearGradient id="pavesight-lime-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#C6F135" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#C6F135" stopOpacity="0.00" />
+              <linearGradient id="ps-cobalt-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--ps-cobalt-ink)" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="var(--ps-cobalt-ink)" stopOpacity="0.00" />
               </linearGradient>
-              <linearGradient id="pavesight-cyan-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#5EC8D8" stopOpacity="0.26" />
-                <stop offset="100%" stopColor="#5EC8D8" stopOpacity="0.00" />
+              <linearGradient id="ps-vermilion-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--ps-d20)" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="var(--ps-d20)" stopOpacity="0.00" />
               </linearGradient>
             </defs>
 
-            {/* Razor-thin horizontal gridlines */}
             {chart.yTicks.map((tick) => (
               <g key={tick.value}>
                 <line
@@ -198,7 +203,7 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                   x2={CHART_WIDTH - PAD_RIGHT}
                   y1={tick.y}
                   y2={tick.y}
-                  stroke={tick.value === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)'}
+                  stroke={tick.value === 0 ? 'var(--ps-rule-strong)' : 'var(--ps-rule)'}
                   strokeWidth="1"
                   strokeDasharray={tick.value === 0 ? undefined : '2 4'}
                 />
@@ -206,7 +211,7 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                   x={PAD_LEFT - 10}
                   y={tick.y + 3.5}
                   textAnchor="end"
-                  fill="#5A6672"
+                  fill="var(--ps-ink-muted)"
                   fontSize="10"
                   fontFamily="'JetBrains Mono', monospace"
                 >
@@ -215,14 +220,16 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
               </g>
             ))}
 
-            {/* Frame detections smooth area + line */}
-            {chart.frameArea && <path d={chart.frameArea} fill="url(#pavesight-lime-area)" />}
+            {chart.frameArea && <path d={chart.frameArea} fill="url(#ps-cobalt-area)" />}
             {chart.points.length > 1 ? (
-              <path
+              <motion.path
                 d={chart.frameLine}
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.7, ease: EASE_OUT_EXPO }}
                 fill="none"
-                stroke="#C6F135"
-                strokeWidth="1.75"
+                stroke="var(--ps-cobalt-ink)"
+                strokeWidth="1.9"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -232,20 +239,20 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                 y={chart.points[0].yFrame}
                 width={chart.barWidth}
                 height={Math.max(0, chart.baselineY - chart.points[0].yFrame)}
-                fill="#C6F135"
-                fillOpacity="0.8"
-                rx="1.5"
+                fill="var(--ps-cobalt-ink)"
               />
             )}
 
-            {/* Unique new tracks smooth area + line */}
-            {chart.uniqueArea && <path d={chart.uniqueArea} fill="url(#pavesight-cyan-area)" />}
+            {chart.uniqueArea && <path d={chart.uniqueArea} fill="url(#ps-vermilion-area)" />}
             {chart.points.length > 1 ? (
-              <path
+              <motion.path
                 d={chart.uniqueLine}
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.85, ease: EASE_OUT_EXPO }}
                 fill="none"
-                stroke="#5EC8D8"
-                strokeWidth="1.6"
+                stroke="var(--ps-d20)"
+                strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -255,13 +262,10 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                 y={chart.points[0].yUnique}
                 width={chart.barWidth}
                 height={Math.max(0, chart.baselineY - chart.points[0].yUnique)}
-                fill="#5EC8D8"
-                fillOpacity="0.8"
-                rx="1.5"
+                fill="var(--ps-d20)"
               />
             )}
 
-            {/* Active hover crosshair & dual anchor points */}
             {hovered && (
               <g>
                 <line
@@ -269,7 +273,7 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                   x2={hovered.x}
                   y1={PAD_TOP}
                   y2={chart.baselineY}
-                  stroke="rgba(255,255,255,0.22)"
+                  stroke="var(--ps-rule-strong)"
                   strokeWidth="1"
                   strokeDasharray="2 3"
                 />
@@ -277,22 +281,21 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                   cx={hovered.x}
                   cy={hovered.yFrame}
                   r="4"
-                  fill="#07090B"
-                  stroke="#C6F135"
+                  fill="var(--ps-surface)"
+                  stroke="var(--ps-cobalt-ink)"
                   strokeWidth="2"
                 />
                 <circle
                   cx={hovered.x}
                   cy={hovered.yUnique}
                   r="3.5"
-                  fill="#07090B"
-                  stroke="#5EC8D8"
+                  fill="var(--ps-surface)"
+                  stroke="var(--ps-d20)"
                   strokeWidth="2"
                 />
               </g>
             )}
 
-            {/* X axis labels */}
             {chart.xTicks.map((tick, idx) => (
               <text
                 key={`x-${tick.time_second}`}
@@ -307,7 +310,7 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
                         ? 'end'
                         : 'middle'
                 }
-                fill="#7C8894"
+                fill="var(--ps-ink-muted)"
                 fontSize="10"
                 fontFamily="'JetBrains Mono', monospace"
               >
@@ -315,7 +318,6 @@ export function DamageBreakdownChart({ timeline }: DamageBreakdownChartProps) {
               </text>
             ))}
 
-            {/* Invisible hover hit bands */}
             {chart.points.map((p, idx) => {
               const prevX = idx > 0 ? chart.points[idx - 1].x : PAD_LEFT
               const nextX =

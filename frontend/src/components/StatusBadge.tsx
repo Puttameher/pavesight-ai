@@ -10,36 +10,36 @@ const INSPECTION_STYLES: Record<
   { dot: string; text: string; bg: string; border: string; pulse?: boolean }
 > = {
   queued: {
-    dot: 'bg-[#E5B84B] shadow-[0_0_6px_rgba(229,184,75,0.65)]',
-    text: 'text-[#E5B84B]',
-    bg: 'bg-[#E5B84B]/10',
-    border: 'border-[#E5B84B]/25',
+    dot: 'bg-[var(--ps-warn)]',
+    text: 'text-[var(--ps-warn)]',
+    bg: 'bg-[var(--ps-warn-bg)]',
+    border: 'border-[var(--ps-warn)]/35',
     pulse: true,
   },
   processing: {
-    dot: 'bg-[#C6F135] shadow-[0_0_6px_rgba(198,241,53,0.75)]',
-    text: 'text-[#C6F135]',
-    bg: 'bg-[#C6F135]/10',
-    border: 'border-[#C6F135]/30',
+    dot: 'bg-[var(--ps-cobalt-ink)]',
+    text: 'text-[var(--ps-cobalt-ink)]',
+    bg: 'bg-[var(--ps-info-bg)]',
+    border: 'border-[var(--ps-rule-cobalt)]',
     pulse: true,
   },
   completed: {
-    dot: 'bg-[#5DD389]',
-    text: 'text-[#5DD389]',
-    bg: 'bg-[#5DD389]/10',
-    border: 'border-[#5DD389]/25',
+    dot: 'bg-[var(--ps-ok)]',
+    text: 'text-[var(--ps-ok)]',
+    bg: 'bg-[var(--ps-ok-bg)]',
+    border: 'border-[var(--ps-ok)]/35',
   },
   stopped: {
-    dot: 'bg-[#8E9AA6]',
-    text: 'text-[#8E9AA6]',
-    bg: 'bg-white/[0.04]',
-    border: 'border-white/[0.12]',
+    dot: 'bg-[var(--ps-ink-muted)]',
+    text: 'text-[var(--ps-ink-secondary)]',
+    bg: 'bg-[var(--ps-surface-alt)]',
+    border: 'border-[var(--ps-rule-strong)]',
   },
   failed: {
-    dot: 'bg-[#EB5757]',
-    text: 'text-[#EB5757]',
-    bg: 'bg-[#EB5757]/10',
-    border: 'border-[#EB5757]/30',
+    dot: 'bg-[var(--ps-err)]',
+    text: 'text-[var(--ps-err)]',
+    bg: 'bg-[var(--ps-err-bg)]',
+    border: 'border-[var(--ps-err)]/35',
   },
 }
 
@@ -47,10 +47,10 @@ export function InspectionStatusBadge({ status }: InspectionStatusBadgeProps) {
   const style = INSPECTION_STYLES[status]
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] font-medium tracking-[0.04em] uppercase whitespace-nowrap ${style.bg} ${style.border} ${style.text}`}
+      className={`inline-flex items-center gap-1.5 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] font-medium tracking-[0.07em] uppercase whitespace-nowrap ${style.bg} ${style.border} ${style.text}`}
     >
       <span
-        className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot} ${style.pulse ? 'animate-pulse' : ''}`}
+        className={`h-1.5 w-1.5 shrink-0 rounded-[1px] ${style.dot} ${style.pulse ? 'animate-pulse' : ''}`}
       />
       {getInspectionStatusLabel(status)}
     </span>
@@ -67,28 +67,28 @@ const MODEL_STYLES: Record<
   { dot: string; text: string; bg: string; border: string }
 > = {
   loaded: {
-    dot: 'bg-[#5DD389] shadow-[0_0_6px_rgba(93,211,137,0.55)]',
-    text: 'text-[#5DD389]',
-    bg: 'bg-[#5DD389]/10',
-    border: 'border-[#5DD389]/25',
+    dot: 'bg-[var(--ps-ok)]',
+    text: 'text-[var(--ps-ok)]',
+    bg: 'bg-[var(--ps-ok-bg)]',
+    border: 'border-[var(--ps-ok)]/35',
   },
   not_configured: {
-    dot: 'bg-[#E5B84B]',
-    text: 'text-[#E5B84B]',
-    bg: 'bg-[#E5B84B]/10',
-    border: 'border-[#E5B84B]/25',
+    dot: 'bg-[var(--ps-warn)]',
+    text: 'text-[var(--ps-warn)]',
+    bg: 'bg-[var(--ps-warn-bg)]',
+    border: 'border-[var(--ps-warn)]/35',
   },
   unsupported_classes: {
-    dot: 'bg-[#E6834D]',
-    text: 'text-[#E6834D]',
-    bg: 'bg-[#E6834D]/10',
-    border: 'border-[#E6834D]/30',
+    dot: 'bg-[var(--ps-d20)]',
+    text: 'text-[var(--ps-d20)]',
+    bg: 'bg-[var(--ps-surface-alt)]',
+    border: 'border-[var(--ps-d20)]/40',
   },
   error: {
-    dot: 'bg-[#EB5757]',
-    text: 'text-[#EB5757]',
-    bg: 'bg-[#EB5757]/10',
-    border: 'border-[#EB5757]/30',
+    dot: 'bg-[var(--ps-err)]',
+    text: 'text-[var(--ps-err)]',
+    bg: 'bg-[var(--ps-err-bg)]',
+    border: 'border-[var(--ps-err)]/35',
   },
 }
 
@@ -96,9 +96,9 @@ export function ModelStatusBadge({ status, label }: ModelStatusBadgeProps) {
   const style = MODEL_STYLES[status]
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] font-medium tracking-[0.04em] uppercase whitespace-nowrap ${style.bg} ${style.border} ${style.text}`}
+      className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.07em] uppercase whitespace-nowrap ${style.bg} ${style.border} ${style.text}`}
     >
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} />
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-[1px] ${style.dot}`} />
       {label ?? getModelStatusLabel(status)}
     </span>
   )

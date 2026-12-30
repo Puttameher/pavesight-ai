@@ -1,10 +1,11 @@
 import type { InspectionStatus, ModelHealthState } from '../types'
 
 const CLASS_COLORS: Record<string, string> = {
-  D00: '#4CB5C3',
-  D10: '#E5B84B',
-  D20: '#E6834D',
-  D40: '#E05252',
+  D00: 'var(--ps-d00)',
+  D10: 'var(--ps-d10)',
+  D20: 'var(--ps-d20)',
+  D40: 'var(--ps-d40)',
+  D50: 'var(--ps-d50)',
 }
 
 const DEFAULT_DISPLAY_NAMES: Record<string, string> = {
@@ -12,10 +13,11 @@ const DEFAULT_DISPLAY_NAMES: Record<string, string> = {
   D10: 'Transverse crack',
   D20: 'Alligator crack',
   D40: 'Pothole',
+  D50: 'Repair patch',
 }
 
 export function getClassColor(className: string): string {
-  return CLASS_COLORS[className.toUpperCase()] ?? '#C6F135'
+  return CLASS_COLORS[className.toUpperCase()] ?? 'var(--ps-cobalt-ink)'
 }
 
 export function getClassDisplayName(
@@ -138,9 +140,9 @@ export function getModelStatusLabel(status: ModelHealthState): string {
     case 'loaded':
       return 'Model loaded'
     case 'not_configured':
-      return 'Model not configured'
+      return 'Not configured'
     case 'unsupported_classes':
-      return 'Unsupported classes'
+      return 'Class mismatch'
     case 'error':
       return 'Model error'
   }

@@ -128,20 +128,16 @@ export function InspectionDetailPage({
 
   if (error && !inspection) {
     return (
-      <div className="space-y-3.5">
+      <div className="mx-auto max-w-[1380px] space-y-4 px-4 pt-5 sm:px-6 sm:pt-7">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#8E9AA6] transition-colors hover:text-[#EEF2F6]"
+          className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium tracking-[0.07em] text-[var(--ps-cobalt-ink)] uppercase hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to inspections
+          Back to archive
         </button>
-        <div className="panel-frame relative flex items-center gap-2.5 overflow-hidden py-4 pr-4 pl-5 text-[12.5px] text-[#EB5757]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 bottom-0 left-0 w-[2px] bg-[#EB5757]"
-          />
+        <div className="panel-sheet flex items-center gap-2.5 border-l-[3px] border-l-[var(--ps-err)] px-4 py-4 text-[12.5px] text-[var(--ps-err)]">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -151,8 +147,10 @@ export function InspectionDetailPage({
 
   if (!inspection) {
     return (
-      <div className="panel-frame px-4 py-14 text-center font-mono text-[12px] text-[#5A6672]">
-        Loading inspection report...
+      <div className="mx-auto max-w-[1380px] px-4 pt-5 sm:px-6 sm:pt-7">
+        <div className="panel-sheet px-4 py-14 text-center font-mono text-[12px] text-[var(--ps-ink-muted)]">
+          Loading inspection report...
+        </div>
       </div>
     )
   }
@@ -170,14 +168,14 @@ export function InspectionDetailPage({
   const pageEnd = Math.min(detTotal, detOffset + detRows.length)
 
   return (
-    <div className="space-y-3.5">
+    <div className="mx-auto max-w-[1380px] space-y-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-7">
       {/* Header & downloads */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[var(--ps-rule)] pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#8E9AA6] transition-colors hover:text-[#EEF2F6]"
+            className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium tracking-[0.07em] text-[var(--ps-cobalt-ink)] uppercase hover:underline hover:underline-offset-4"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to inspections
@@ -185,17 +183,17 @@ export function InspectionDetailPage({
 
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
             {inspection.source_type === 'rtsp' ? (
-              <Radio className="h-4 w-4 shrink-0 text-[#5EC8D8]" />
+              <Radio className="h-4 w-4 shrink-0 text-[var(--ps-cobalt-ink)]" />
             ) : (
-              <Upload className="h-4 w-4 shrink-0 text-[#8E9AA6]" />
+              <Upload className="h-4 w-4 shrink-0 text-[var(--ps-ink-muted)]" />
             )}
-            <h1 className="truncate text-[18px] font-semibold tracking-[-0.02em] text-[#EEF2F6]">
+            <h1 className="truncate font-display text-[32px] leading-none font-normal tracking-[-0.02em] text-[var(--ps-ink)] uppercase sm:text-[38px]">
               {inspection.source_name}
             </h1>
             <InspectionStatusBadge status={inspection.status} />
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] text-[#5A6672] tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] text-[var(--ps-ink-muted)] tabular-nums">
             <span>ID {inspection.id}</span>
             <span>Started {formatDateTime(inspection.started_at)}</span>
             {inspection.completed_at && <span>Ended {formatDateTime(inspection.completed_at)}</span>}
@@ -209,31 +207,31 @@ export function InspectionDetailPage({
               whileTap={{ scale: 0.97 }}
               onClick={handleStop}
               disabled={stopping}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-[#EB5757]/40 bg-[#EB5757]/12 px-3 text-[11.5px] font-medium text-[#EB5757] transition-colors hover:bg-[#EB5757]/20 disabled:opacity-50"
+              className="inline-flex h-8.5 items-center gap-1.5 rounded-[2px] border border-[var(--ps-err)]/45 bg-[var(--ps-err-bg)] px-3 font-mono text-[10.5px] font-medium tracking-[0.06em] text-[var(--ps-err)] uppercase transition-colors hover:bg-[var(--ps-err)] hover:text-white disabled:opacity-50"
             >
               <Square className="h-3 w-3 fill-current" />
-              {stopping ? 'Stopping...' : 'Stop inspection'}
+              {stopping ? 'Stopping...' : 'Stop'}
             </motion.button>
           )}
           <a
             href={getCsvReportUrl(inspection.id)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-white/[0.14] bg-[#13181E] px-3 text-[11.5px] font-medium text-[#EEF2F6] transition-colors hover:border-[#C6F135]/70 hover:text-[#C6F135]"
+            className="btn-outline-editorial h-8.5 px-3 font-mono text-[10.5px] tracking-[0.06em] uppercase"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            CSV report
+            CSV
           </a>
           <a
             href={getJsonReportUrl(inspection.id)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-white/[0.14] bg-[#13181E] px-3 text-[11.5px] font-medium text-[#EEF2F6] transition-colors hover:border-[#C6F135]/70 hover:text-[#C6F135]"
+            className="btn-outline-editorial h-8.5 px-3 font-mono text-[10.5px] tracking-[0.06em] uppercase"
           >
             <FileJson className="h-3.5 w-3.5" />
-            JSON report
+            JSON
           </a>
           {inspection.annotated_video_available && (
             <motion.a
               href={getAnnotatedVideoUrl(inspection.id)}
               whileTap={{ scale: 0.97 }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#C6F135] px-3.5 text-[11.5px] font-semibold text-[#07090B] transition-colors hover:bg-[#9DC124]"
+              className="btn-cobalt h-8.5 px-3.5 font-mono text-[10.5px] tracking-[0.07em] uppercase"
             >
               <Download className="h-3.5 w-3.5" />
               Annotated MP4
@@ -243,36 +241,32 @@ export function InspectionDetailPage({
       </div>
 
       {(stopError || inspection.error_message) && (
-        <div className="glass-dock relative flex items-start gap-2 overflow-hidden rounded-[5px] py-2 pr-3.5 pl-4 text-[12px] text-[#EB5757]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 bottom-0 left-0 w-[2px] bg-[#EB5757]"
-          />
+        <div className="panel-sheet flex items-start gap-2 border-l-[3px] border-l-[var(--ps-err)] px-4 py-2.5 text-[12px] text-[var(--ps-err)]">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{stopError ?? inspection.error_message}</span>
         </div>
       )}
 
       {/* Metadata hairline strip */}
-      <section className="panel-frame grid grid-cols-2 divide-y divide-white/[0.06] sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0">
+      <section className="panel-sheet grid grid-cols-2 divide-y divide-[var(--ps-rule)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-y-0">
         <div className="px-4 py-2.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
+          <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
             Duration
           </div>
-          <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[#EEF2F6] tabular-nums">
+          <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[var(--ps-ink)] tabular-nums">
             {formatDuration(inspection.duration_seconds)}
           </div>
         </div>
 
         <div className="px-4 py-2.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
+          <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
             Frames processed
           </div>
-          <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[#EEF2F6] tabular-nums">
+          <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[var(--ps-ink)] tabular-nums">
             <AnimatedNumber value={inspection.frames_processed} format={formatInteger} />
             {inspection.total_frames ? (
               <>
-                <span className="mx-1 text-[#5A6672]">/</span>
+                <span className="mx-1 text-[var(--ps-ink-muted)]">/</span>
                 <AnimatedNumber value={inspection.total_frames} format={formatInteger} />
               </>
             ) : null}
@@ -280,43 +274,36 @@ export function InspectionDetailPage({
         </div>
 
         <div className="px-4 py-2.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
+          <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
             Unique / Frame
           </div>
-          <div className="mt-1 truncate font-mono text-[12.5px] font-semibold text-[#5EC8D8] tabular-nums">
+          <div className="mt-1 truncate font-mono text-[12.5px] font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
             <AnimatedNumber value={inspection.unique_tracked_objects} format={formatInteger} />
-            <span className="mx-1 font-normal text-[#5A6672]">/</span>
+            <span className="mx-1 font-normal text-[var(--ps-ink-muted)]">/</span>
             <AnimatedNumber
               value={inspection.total_frame_detections}
               format={formatInteger}
-              className="font-medium text-[#EEF2F6]"
+              className="font-medium text-[var(--ps-ink)]"
             />
           </div>
         </div>
 
         <div className="px-4 py-2.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
+          <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
             Proc / Infer FPS
           </div>
-          <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[#EEF2F6] tabular-nums">
+          <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[var(--ps-ink)] tabular-nums">
             <AnimatedNumber value={inspection.processing_fps ?? 0} format={formatFps} />
-            <span className="mx-1 text-[#5A6672]">/</span>
+            <span className="mx-1 text-[var(--ps-ink-muted)]">/</span>
             <AnimatedNumber value={inspection.inference_fps ?? 0} format={formatFps} />
           </div>
         </div>
 
         <div className="px-4 py-2.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
+          <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
             Resolution / Codec
           </div>
-          <div
-            className="mt-1 truncate font-mono text-[12.5px] font-medium text-[#EEF2F6] tabular-nums"
-            title={`${
-              inspection.video_width && inspection.video_height
-                ? `${inspection.video_width}×${inspection.video_height}`
-                : '—'
-            } · ${inspection.output_codec ?? '—'}`}
-          >
+          <div className="mt-1 truncate font-mono text-[12.5px] font-medium text-[var(--ps-ink)] tabular-nums">
             {inspection.video_width && inspection.video_height
               ? `${inspection.video_width}×${inspection.video_height}`
               : '—'}{' '}
@@ -325,13 +312,10 @@ export function InspectionDetailPage({
         </div>
 
         <div className="px-4 py-2.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
+          <div className="font-mono text-[9.5px] font-medium tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase">
             Model / Conf / FPS
           </div>
-          <div
-            className="mt-1 truncate font-mono text-[12px] font-medium text-[#EEF2F6] tabular-nums"
-            title={`${inspection.model_checkpoint ?? '—'} · ${inspection.confidence_threshold.toFixed(2)} · ${inspection.frame_sample_fps}`}
-          >
+          <div className="mt-1 truncate font-mono text-[12px] font-medium text-[var(--ps-ink)] tabular-nums">
             {inspection.model_checkpoint ?? '—'} · {inspection.confidence_threshold.toFixed(2)} ·{' '}
             {inspection.frame_sample_fps}
           </div>
@@ -339,23 +323,23 @@ export function InspectionDetailPage({
       </section>
 
       {/* Video & Class Breakdown */}
-      <div className="grid gap-3.5 lg:grid-cols-12 lg:items-start">
-        <div className="panel-frame overflow-hidden lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
-            <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-              {active ? 'Live annotated stream' : 'Annotated inspection recording'}
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="panel-sheet overflow-hidden lg:col-span-7">
+          <div className="flex items-center justify-between border-b border-[var(--ps-rule)] px-4 py-2.5">
+            <span className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
+              {active ? 'Live Annotated Stream' : 'Annotated Recording'}
             </span>
-            <span className="font-mono text-[10.5px] text-[#5A6672] tabular-nums">
+            <span className="font-mono text-[10.5px] text-[var(--ps-ink-muted)] tabular-nums">
               {inspection.tracker}
               {inspection.progress_percent !== null && active
                 ? ` · ${formatPercent(inspection.progress_percent, 0)}`
                 : ''}
             </span>
           </div>
-          <div className="aspect-video w-full bg-[#07090B]">
+          <div className="aspect-video w-full bg-[#090b1f]">
             {active ? (
               streamError ? (
-                <div className="flex h-full items-center justify-center px-6 text-center font-mono text-[12px] text-[#8E9AA6]">
+                <div className="flex h-full items-center justify-center px-6 text-center font-mono text-[12px] text-[#b4badd]">
                   Waiting for live MJPEG stream frames...
                 </div>
               ) : (
@@ -363,7 +347,7 @@ export function InspectionDetailPage({
                   src={getStreamUrl(inspection.id)}
                   alt={`Live stream for ${inspection.source_name}`}
                   onError={() => setStreamError(true)}
-                  className="h-full w-full bg-[#07090B] object-contain"
+                  className="h-full w-full bg-[#090b1f] object-contain"
                 />
               )
             ) : (
@@ -372,69 +356,71 @@ export function InspectionDetailPage({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3.5 lg:col-span-5">
-          <div className="panel-frame overflow-hidden">
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
-              <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-                Class matrix
+        <div className="flex flex-col gap-4 lg:col-span-5">
+          <div className="panel-sheet overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[var(--ps-rule)] px-4 py-2.5">
+              <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
+                Class Matrix
               </h2>
-              <span className="font-mono text-[10.5px] text-[#7C8894] tabular-nums">
+              <span className="font-mono text-[10px] text-[var(--ps-ink-muted)] tabular-nums">
                 {formatInteger(inspection.untracked_frame_detections)} untracked
               </span>
             </div>
 
             {classKeys.length === 0 ? (
-              <div className="px-4 py-12 text-center text-[12px] text-[#5A6672]">
+              <div className="px-4 py-12 text-center font-mono text-[11.5px] text-[var(--ps-ink-muted)]">
                 No damage classes detected in this inspection.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-[12px]">
                   <thead>
-                    <tr className="border-b border-white/[0.07] bg-[#07090B]/60 font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#7C8894]">
+                    <tr className="border-b border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] font-mono text-[9.5px] font-medium tracking-[0.09em] text-[var(--ps-ink-muted)] uppercase">
                       <th className="px-4 py-2 font-medium">Class</th>
                       <th className="px-3 py-2 text-right font-medium">Unique</th>
                       <th className="px-3 py-2 text-right font-medium">Frame</th>
                       <th className="px-4 py-2 text-right font-medium">Untracked</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
+                  <tbody>
                     {classKeys.map((cls) => (
-                      <tr key={cls} className="h-9 transition-colors hover:bg-white/[0.02]">
+                      <tr key={cls} className="rule-dotted h-9 hover:bg-[var(--ps-cobalt-wash)]">
                         <td className="px-4 py-1.5">
                           <div className="flex items-center gap-2">
                             <span
-                              className="h-2 w-2 rounded-[2px]"
+                              className="h-2.5 w-2.5 rounded-[1px]"
                               style={{ backgroundColor: getClassColor(cls) }}
                             />
-                            <span className="font-mono text-[11px] text-[#8E9AA6]">{cls}</span>
-                            <span className="text-[#EEF2F6]">
+                            <span className="font-mono text-[11px] font-semibold text-[var(--ps-ink)]">
+                              {cls}
+                            </span>
+                            <span className="text-[var(--ps-ink-secondary)]">
                               {getClassDisplayName(cls, inspection.display_names)}
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono font-semibold text-[#5EC8D8] tabular-nums">
+                        <td className="px-3 py-1.5 text-right font-mono font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
                           {formatInteger(inspection.class_counts[cls] ?? 0)}
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono text-[#EEF2F6] tabular-nums">
+                        <td className="px-3 py-1.5 text-right font-mono text-[var(--ps-ink)] tabular-nums">
                           {formatInteger(inspection.frame_class_counts[cls] ?? 0)}
                         </td>
-                        <td className="px-4 py-1.5 text-right font-mono text-[#8E9AA6] tabular-nums">
+                        <td className="px-4 py-1.5 text-right font-mono text-[var(--ps-ink-secondary)] tabular-nums">
                           {formatInteger(inspection.untracked_class_counts[cls] ?? 0)}
                         </td>
                       </tr>
                     ))}
-                    <tr className="h-9 bg-white/[0.025] font-medium">
-                      <td className="px-4 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8E9AA6]">
+                    <tr className="h-9 bg-[var(--ps-surface-alt)] font-medium">
+                      <td className="px-4 py-1.5 font-mono text-[10px] tracking-[0.07em] text-[var(--ps-ink-secondary)] uppercase">
                         Total
                       </td>
-                      <td className="px-3 py-1.5 text-right font-mono text-[#5EC8D8] tabular-nums">
+                      <td className="px-3 py-1.5 text-right font-mono font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
                         {formatInteger(inspection.unique_tracked_objects)}
                       </td>
-                      <td className="px-3 py-1.5 text-right font-mono text-[#EEF2F6] tabular-nums">
+                      <td className="px-3 py-1.5 text-right font-mono text-[var(--ps-ink)] tabular-nums">
                         {formatInteger(inspection.total_frame_detections)}
                       </td>
-                      <td className="px-4 py-1.5 text-right font-mono text-[#8E9AA6] tabular-nums">
+                      <td className="px-4 py-1.5 text-right font-mono text-[var(--ps-ink-secondary)] tabular-nums">
                         {formatInteger(inspection.untracked_frame_detections)}
                       </td>
                     </tr>
@@ -444,13 +430,13 @@ export function InspectionDetailPage({
             )}
           </div>
 
-          <div className="panel-frame flex-1 overflow-hidden">
-            <div className="border-b border-white/[0.07] px-4 py-2.5">
-              <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-                Run configuration
+          <div className="panel-sheet overflow-hidden">
+            <div className="border-b border-[var(--ps-rule)] px-4 py-2.5">
+              <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
+                Run Configuration
               </h2>
             </div>
-            <dl className="divide-y divide-white/[0.06] text-[12px]">
+            <dl className="text-[12px]">
               {[
                 { label: 'Input source', value: inspection.source_type.toUpperCase() },
                 { label: 'Tracker', value: inspection.tracker },
@@ -459,11 +445,14 @@ export function InspectionDetailPage({
                 { label: 'Target sample FPS', value: `${inspection.frame_sample_fps} fps` },
                 { label: 'Video encoder codec', value: inspection.output_codec ?? '—' },
               ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between gap-4 px-4 py-2">
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7C8894]">
+                <div
+                  key={item.label}
+                  className="rule-dotted flex items-center justify-between gap-4 px-4 py-2 last:border-b-0"
+                >
+                  <dt className="font-mono text-[10px] tracking-[0.07em] text-[var(--ps-ink-muted)] uppercase">
                     {item.label}
                   </dt>
-                  <dd className="font-mono text-[11.5px] text-[#EEF2F6] tabular-nums">
+                  <dd className="font-mono text-[11.5px] font-medium text-[var(--ps-ink)] tabular-nums">
                     {item.value}
                   </dd>
                 </div>
@@ -476,16 +465,15 @@ export function InspectionDetailPage({
       {/* Timeline chart */}
       <DamageBreakdownChart timeline={inspection.timeline} />
 
-      {/* Stored detections table with pagination & bounding boxes */}
-      <section className="panel-frame overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-2.5">
+      {/* Stored detections table with pagination */}
+      <section className="panel-sheet overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ps-rule)] px-4 py-2.5">
           <div>
-            <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-              Detection records
+            <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
+              Detection Records
             </h2>
-            <p className="mt-0.5 text-[11px] text-[#5A6672]">
-              Frame-level predictions with track IDs and pixel bounding-box coordinates (x1, y1 →
-              x2, y2).
+            <p className="mt-0.5 text-[11.5px] text-[var(--ps-ink-muted)]">
+              Frame-level predictions with track IDs and pixel bounding-box coordinates.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -496,7 +484,7 @@ export function InspectionDetailPage({
                 setDetOffset(0)
               }}
               aria-label="Filter detections by class"
-              className="h-8 rounded-[4px] border border-white/[0.07] bg-[#07090B] px-2.5 text-[11.5px] text-[#EEF2F6] transition-colors focus:border-[#C6F135]/70 focus:outline-none"
+              className="h-8.5 rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-2.5 font-mono text-[11px] text-[var(--ps-ink)] focus:border-[var(--ps-cobalt)] focus:outline-none"
             >
               <option value="">All classes</option>
               {classKeys.map((cls) => (
@@ -506,7 +494,7 @@ export function InspectionDetailPage({
               ))}
             </select>
 
-            <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-[4px] border border-white/[0.09] bg-[#07090B] px-2.5 text-[11.5px] text-[#8E9AA6] transition-colors hover:border-white/[0.16] hover:text-[#EEF2F6]">
+            <label className="inline-flex h-8.5 cursor-pointer items-center gap-2 rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-2.5 font-mono text-[11px] text-[var(--ps-ink-secondary)] transition-colors hover:border-[var(--ps-cobalt)] hover:text-[var(--ps-ink)]">
               <input
                 type="checkbox"
                 checked={trackedOnly}
@@ -514,33 +502,21 @@ export function InspectionDetailPage({
                   setTrackedOnly(e.target.checked)
                   setDetOffset(0)
                 }}
-                className="peer sr-only"
+                className="h-3.5 w-3.5 rounded-[1px]"
               />
-              <span
-                aria-hidden="true"
-                className={`flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border transition-colors ${
-                  trackedOnly
-                    ? 'border-[#C6F135] bg-[#C6F135] text-[#07090B]'
-                    : 'border-white/[0.22] bg-[#13181E] text-transparent'
-                }`}
-              >
-                <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 fill-none stroke-current stroke-[2.2]">
-                  <path d="M2.5 6.5L5 9L9.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
               Tracked only
             </label>
           </div>
         </div>
 
         {detError && (
-          <div className="border-b border-white/[0.07] border-l-2 border-l-[#EB5757] bg-[#07090B]/70 px-4 py-2 text-[11.5px] text-[#EB5757]">
+          <div className="border-b border-[var(--ps-rule)] border-l-[3px] border-l-[var(--ps-err)] bg-[var(--ps-err-bg)] px-4 py-2 text-[11.5px] text-[var(--ps-err)]">
             {detError}
           </div>
         )}
 
         {detRows.length === 0 ? (
-          <div className="px-4 py-10 text-center text-[12px] text-[#5A6672]">
+          <div className="px-4 py-10 text-center font-mono text-[11.5px] text-[var(--ps-ink-muted)]">
             {detLoading
               ? 'Loading detections...'
               : 'No detection records match the current filter.'}
@@ -549,7 +525,7 @@ export function InspectionDetailPage({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[740px] border-collapse text-left text-[12px]">
               <thead>
-                <tr className="border-b border-white/[0.07] bg-[#07090B]/60 font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#5A6672]">
+                <tr className="border-b border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] font-mono text-[9.5px] font-medium tracking-[0.09em] text-[var(--ps-ink-muted)] uppercase">
                   <th className="px-4 py-2 font-medium">Frame</th>
                   <th className="px-3 py-2 font-medium">Timestamp</th>
                   <th className="px-3 py-2 font-medium">Track ID</th>
@@ -558,22 +534,25 @@ export function InspectionDetailPage({
                   <th className="px-4 py-2 text-right font-medium">Bounding box (px)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody>
                 {detRows.map((det) => (
-                  <tr key={det.id} className="h-9 transition-colors hover:bg-white/[0.02]">
-                    <td className="px-4 py-1.5 font-mono text-[11px] text-[#8E9AA6] tabular-nums">
+                  <tr
+                    key={det.id}
+                    className="rule-dotted h-9 transition-colors last:border-b-0 hover:bg-[var(--ps-cobalt-wash)]"
+                  >
+                    <td className="px-4 py-1.5 font-mono text-[11px] text-[var(--ps-ink-secondary)] tabular-nums">
                       F{det.frame_number}
                     </td>
-                    <td className="px-3 py-1.5 font-mono text-[11px] text-[#EEF2F6] tabular-nums">
+                    <td className="px-3 py-1.5 font-mono text-[11px] text-[var(--ps-ink)] tabular-nums">
                       {formatTimestamp(det.timestamp_seconds)}
                     </td>
                     <td className="px-3 py-1.5">
                       {det.track_id !== null ? (
-                        <span className="rounded-[3px] border border-[#5EC8D8]/35 bg-[#5EC8D8]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#5EC8D8] tabular-nums">
+                        <span className="tag-boxed tag-boxed-cobalt py-px px-1.5 text-[9.5px] tabular-nums">
                           #{det.track_id}
                         </span>
                       ) : (
-                        <span className="rounded-[3px] border border-white/[0.07] bg-[#13181E] px-1.5 py-0.5 font-mono text-[10px] text-[#5A6672]">
+                        <span className="tag-boxed py-px px-1.5 text-[9.5px] text-[var(--ps-ink-muted)]">
                           untracked
                         </span>
                       )}
@@ -581,22 +560,22 @@ export function InspectionDetailPage({
                     <td className="px-3 py-1.5">
                       <div className="flex items-center gap-2">
                         <span
-                          className="h-2 w-2 rounded-[2px]"
+                          className="h-2.5 w-2.5 rounded-[1px]"
                           style={{ backgroundColor: getClassColor(det.class_name) }}
                         />
-                        <span className="font-mono text-[11px] text-[#8E9AA6]">
+                        <span className="font-mono text-[11px] font-semibold text-[var(--ps-ink)]">
                           {det.class_name}
                         </span>
-                        <span className="text-[#EEF2F6]">
+                        <span className="text-[var(--ps-ink-secondary)]">
                           {det.display_name ||
                             getClassDisplayName(det.class_name, inspection.display_names)}
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-[11.5px] text-[#EEF2F6] tabular-nums">
+                    <td className="px-3 py-1.5 text-right font-mono text-[11.5px] font-semibold text-[var(--ps-ink)] tabular-nums">
                       {formatConfidence(det.confidence)}
                     </td>
-                    <td className="px-4 py-1.5 text-right font-mono text-[11px] text-[#8E9AA6] tabular-nums">
+                    <td className="px-4 py-1.5 text-right font-mono text-[11px] text-[var(--ps-ink-secondary)] tabular-nums">
                       {formatBbox(det.x1, det.y1, det.x2, det.y2)}
                     </td>
                   </tr>
@@ -606,7 +585,7 @@ export function InspectionDetailPage({
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#07090B]/45 px-4 py-2 text-[11px] text-[#8E9AA6]">
+        <div className="flex items-center justify-between border-t border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-4 py-2 text-[11px] text-[var(--ps-ink-secondary)]">
           <span className="font-mono tabular-nums">
             Showing {formatInteger(pageStart)}–{formatInteger(pageEnd)} of{' '}
             {formatInteger(detTotal)}
@@ -617,7 +596,7 @@ export function InspectionDetailPage({
               whileTap={{ scale: 0.97 }}
               disabled={detOffset === 0 || detLoading}
               onClick={() => setDetOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
-              className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-white/[0.07] bg-[#13181E] px-2 text-[#EEF2F6] transition-colors hover:border-white/[0.14] hover:bg-[#192028] disabled:opacity-40"
+              className="btn-outline-editorial h-7 px-2 font-mono text-[10px] uppercase"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Prev
@@ -627,7 +606,7 @@ export function InspectionDetailPage({
               whileTap={{ scale: 0.97 }}
               disabled={detOffset + PAGE_SIZE >= detTotal || detLoading}
               onClick={() => setDetOffset((prev) => prev + PAGE_SIZE)}
-              className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-white/[0.07] bg-[#13181E] px-2 text-[#EEF2F6] transition-colors hover:border-white/[0.14] hover:bg-[#192028] disabled:opacity-40"
+              className="btn-outline-editorial h-7 px-2 font-mono text-[10px] uppercase"
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" />

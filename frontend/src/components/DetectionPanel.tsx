@@ -15,17 +15,6 @@ interface DetectionPanelProps {
   expectedClasses?: Record<string, string>
 }
 
-const OBSIDIAN_CLASS_COLORS: Record<string, string> = {
-  D00: '#5EC8D8',
-  D10: '#E5B84B',
-  D20: '#E6834D',
-  D40: '#EB5757',
-}
-
-function getDamageHue(className: string): string {
-  return OBSIDIAN_CLASS_COLORS[className.toUpperCase()] ?? getClassColor(className)
-}
-
 export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelProps) {
   const displayNames = {
     ...(expectedClasses ?? {}),
@@ -52,42 +41,73 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
   const recentDetections = inspection?.recent_detections ?? []
   const untrackedTotal = inspection?.untracked_frame_detections ?? 0
 
+  const taxonomyPreview = Object.entries(expectedClasses ?? {
+    D00: 'Longitudinal crack',
+    D10: 'Transverse crack',
+    D20: 'Alligator crack',
+    D40: 'Pothole',
+  })
+
   return (
-    <aside className="panel-frame flex h-full min-h-[420px] flex-col overflow-hidden lg:max-h-[560px]">
-      {/* Class Breakdown Header */}
-      <div className="border-b border-white/[0.07] px-4 py-3">
+    <aside className="panel-sheet flex h-full min-h-[420px] flex-col overflow-hidden lg:max-h-[580px]">
+      {/* Header */}
+      <div className="border-b border-[var(--ps-rule)] px-4 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-            Damage summary
-          </h2>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[var(--ps-cobalt-ink)] uppercase">
+              // Log
+            </span>
+            <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
+              Damage Summary
+            </h2>
+          </div>
           {inspection && (
-            <span className="rounded-[3px] border border-[#5EC8D8]/25 bg-[#5EC8D8]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] text-[#5EC8D8] uppercase tabular-nums">
+            <span className="tag-boxed tag-boxed-cobalt tabular-nums">
               {formatInteger(inspection.unique_tracked_objects)} unique
             </span>
           )}
         </div>
-        <p className="mt-1 text-[11.5px] text-[#5A6672]">
+        <p className="mt-1 font-mono text-[10.5px] text-[var(--ps-ink-muted)]">
           {inspection
             ? `Unique tracks vs. frame hits · ${inspection.source_name}`
-            : 'Select or start an inspection to inspect class-level counts.'}
+            : 'Class taxonomy armed for RDD2022 checkpoints.'}
         </p>
       </div>
 
-      {/* Class Counts */}
-      <div className="border-b border-white/[0.07] px-4 py-3">
+      {/* Class Counts or Armed Taxonomy */}
+      <div className="border-b border-[var(--ps-rule)] px-4 py-3">
         {!inspection || classKeys.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[5px] border border-dashed border-white/[0.09] bg-[#07090B]/45 px-3 py-6 text-center">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.02]">
-              <Crosshair className="h-4 w-4 text-[#5A6672]" />
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              {taxonomyPreview.map(([code, label]) => (
+                <div
+                  key={code}
+                  className="rule-dotted flex items-center justify-between gap-2 py-1.5 last:border-b-0"
+                >
+                  <span className="flex items-center gap-2 text-[12px]">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-[1px]"
+                      style={{ backgroundColor: getClassColor(code) }}
+                    />
+                    <span className="font-mono text-[10.5px] font-semibold text-[var(--ps-ink)]">
+                      {code}
+                    </span>
+                    <span className="text-[var(--ps-ink-secondary)]">{label}</span>
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--ps-ink-muted)] tabular-nums">
+                    {inspection ? '0' : 'ARMED'}
+                  </span>
+                </div>
+              ))}
             </div>
-            <p className="mt-2.5 text-[12px] font-medium text-[#8E9AA6]">
-              {inspection ? 'No damage detections recorded yet' : 'No active inspection selected'}
-            </p>
-            <p className="mt-0.5 max-w-[240px] text-[11px] leading-relaxed text-[#5A6672]">
-              {inspection
-                ? 'Tracked defects populate here as frames are processed.'
-                : 'Class breakdowns render strictly from live API results.'}
-            </p>
+            <div className="flex items-center gap-2 rounded-[2px] border border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-2.5 py-2 text-[11px] text-[var(--ps-ink-secondary)]">
+              <Crosshair className="h-3.5 w-3.5 shrink-0 text-[var(--ps-cobalt-ink)]" />
+              <span>
+                {inspection
+                  ? 'Tracked defects populate here as frames complete.'
+                  : 'Counts render strictly from live backend inspection results.'}
+              </span>
+            </div>
           </div>
         ) : (
           <div className="space-y-3">
@@ -95,53 +115,53 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
               const uniqueCount = inspection.class_counts[cls] ?? 0
               const frameCount = inspection.frame_class_counts[cls] ?? 0
               const untrackedCount = inspection.untracked_class_counts[cls] ?? 0
-              const color = getDamageHue(cls)
+              const color = getClassColor(cls)
               const ratio =
                 uniqueCount > 0
-                  ? Math.max(0.03, Math.min(1, uniqueCount / maxUnique))
+                  ? Math.max(0.04, Math.min(1, uniqueCount / maxUnique))
                   : frameCount > 0
-                    ? Math.max(0.03, Math.min(1, frameCount / maxFrame))
+                    ? Math.max(0.04, Math.min(1, frameCount / maxFrame))
                     : 0
 
               return (
-                <div key={cls} className="space-y-1.5">
+                <div key={cls} className="space-y-1">
                   <div className="flex items-baseline justify-between gap-2 text-[12px]">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className="h-2 w-2 shrink-0 rounded-[2px]"
+                        className="h-2.5 w-2.5 shrink-0 rounded-[1px]"
                         style={{ backgroundColor: color }}
                       />
-                      <span className="font-mono text-[10.5px] font-medium tracking-[0.04em] text-[#8E9AA6]">
+                      <span className="font-mono text-[10.5px] font-semibold text-[var(--ps-ink)]">
                         {cls}
                       </span>
-                      <span className="truncate text-[#EEF2F6]">
+                      <span className="truncate text-[var(--ps-ink-secondary)]">
                         {getClassDisplayName(cls, displayNames)}
                       </span>
                     </div>
-                    <div className="flex shrink-0 items-baseline gap-1.5 font-mono tabular-nums">
-                      <span className="text-[12.5px] font-semibold text-[#EEF2F6]">
+                    <div className="flex shrink-0 items-baseline gap-1 font-mono tabular-nums">
+                      <span className="text-[12.5px] font-semibold text-[var(--ps-ink)]">
                         {formatInteger(uniqueCount)}
                       </span>
-                      <span className="text-[10px] text-[#5A6672]">
+                      <span className="text-[10px] text-[var(--ps-ink-muted)]">
                         / {formatInteger(frameCount)}f
                       </span>
                     </div>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-white/[0.06]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-[1px] bg-[var(--ps-surface-sunk)]">
                     <motion.div
                       initial={{ scaleX: 0 }}
                       animate={{ scaleX: ratio }}
                       transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-                      className="h-full w-full origin-left rounded-[2px]"
+                      className="h-full w-full origin-left"
                       style={{
                         backgroundColor: color,
-                        opacity: uniqueCount > 0 ? 0.92 : 0.42,
+                        opacity: uniqueCount > 0 ? 1 : 0.45,
                       }}
                     />
                   </div>
                   {untrackedCount > 0 && (
-                    <p className="font-mono text-[10px] text-[#E5B84B] tabular-nums">
-                      {formatInteger(untrackedCount)} untracked frame detection
+                    <p className="font-mono text-[10px] text-[var(--ps-warn)] tabular-nums">
+                      {formatInteger(untrackedCount)} untracked frame hit
                       {untrackedCount === 1 ? '' : 's'}
                     </p>
                   )}
@@ -150,14 +170,14 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
             })}
 
             {untrackedTotal > 0 && (
-              <div className="flex items-start gap-2 rounded-[4px] border border-[#E5B84B]/25 bg-[#E5B84B]/8 px-2.5 py-2 text-[11px] text-[#E5B84B]">
+              <div className="flex items-start gap-2 rounded-[2px] border border-[var(--ps-warn)]/35 bg-[var(--ps-warn-bg)] px-2.5 py-2 text-[11px] text-[var(--ps-warn)]">
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  <span className="font-mono font-medium tabular-nums">
+                  <span className="font-mono font-semibold tabular-nums">
                     {formatInteger(untrackedTotal)}
                   </span>{' '}
-                  frame detection{untrackedTotal === 1 ? '' : 's'} had no track ID and are excluded
-                  from unique counts.
+                  frame hit{untrackedTotal === 1 ? '' : 's'} lacked a track ID and are excluded from
+                  unique totals.
                 </span>
               </div>
             )}
@@ -165,28 +185,28 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
         )}
       </div>
 
-      {/* Recent Detection Feed Header */}
-      <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
-        <h3 className="font-mono text-[10.5px] font-medium tracking-[0.08em] text-[#8E9AA6] uppercase">
+      {/* Event Feed Header */}
+      <div className="flex items-center justify-between border-b border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-4 py-2">
+        <h3 className="font-mono text-[10px] font-medium tracking-[0.09em] text-[var(--ps-ink-secondary)] uppercase">
           Recent detections
         </h3>
-        <span className="font-mono text-[10.5px] text-[#5A6672] tabular-nums">
+        <span className="font-mono text-[10px] text-[var(--ps-ink-muted)] tabular-nums">
           {recentDetections.length > 0 ? `${recentDetections.length} shown` : '0 events'}
         </span>
       </div>
 
       {/* Scrollable Feed */}
-      <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-white/[0.05]">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {recentDetections.length === 0 ? (
-          <div className="px-4 py-8 text-center text-[12px] text-[#5A6672]">
+          <div className="px-4 py-10 text-center font-mono text-[11px] text-[var(--ps-ink-muted)]">
             {inspection
-              ? 'No detection events stored for this inspection.'
-              : 'Detection events stream here in real time.'}
+              ? 'No detection events stored for this run.'
+              : '// Stream empty — awaiting inspection'}
           </div>
         ) : (
           <AnimatePresence initial={false}>
             {recentDetections.map((det) => {
-              const color = getDamageHue(det.class_name)
+              const color = getClassColor(det.class_name)
               return (
                 <motion.div
                   key={det.id}
@@ -194,29 +214,29 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -6 }}
                   transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-                  className="flex items-center justify-between gap-2.5 px-4 py-2.5 transition-colors hover:bg-white/[0.03]"
+                  className="rule-dotted flex items-center justify-between gap-2.5 px-4 py-2.5 transition-colors hover:bg-[var(--ps-cobalt-wash)]"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span
-                      className="h-6 w-[3px] shrink-0 rounded-[1px]"
+                      className="h-6 w-[3px] shrink-0"
                       style={{ backgroundColor: color }}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[12.5px] font-medium text-[#EEF2F6]">
+                        <span className="truncate text-[12px] font-medium text-[var(--ps-ink)]">
                           {det.display_name || getClassDisplayName(det.class_name, displayNames)}
                         </span>
                         {det.track_id !== null ? (
-                          <span className="shrink-0 rounded-[3px] border border-[#5EC8D8]/35 bg-[#5EC8D8]/10 px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-[#5EC8D8] tabular-nums">
+                          <span className="tag-boxed tag-boxed-cobalt py-px px-1 text-[9.5px] tabular-nums">
                             #{det.track_id}
                           </span>
                         ) : (
-                          <span className="shrink-0 rounded-[3px] border border-white/[0.1] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#5A6672]">
+                          <span className="tag-boxed py-px px-1 text-[9px] text-[var(--ps-ink-muted)]">
                             untracked
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2 font-mono text-[10.5px] text-[#5A6672] tabular-nums">
+                      <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-[var(--ps-ink-muted)] tabular-nums">
                         <span>{det.class_name}</span>
                         <span>·</span>
                         <span>F{det.frame_number}</span>
@@ -225,7 +245,7 @@ export function DetectionPanel({ inspection, expectedClasses }: DetectionPanelPr
                       </div>
                     </div>
                   </div>
-                  <span className="shrink-0 font-mono text-[12px] font-medium text-[#EEF2F6] tabular-nums">
+                  <span className="shrink-0 font-mono text-[11.5px] font-semibold text-[var(--ps-ink)] tabular-nums">
                     {formatConfidence(det.confidence)}
                   </span>
                 </motion.div>

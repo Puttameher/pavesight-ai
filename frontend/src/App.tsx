@@ -10,6 +10,7 @@ import {
   stopInspection,
   uploadInspection,
 } from './api/client'
+import { CommandPalette } from './components/CommandPalette'
 import { Layout } from './components/Layout'
 import { NewInspectionModal } from './components/NewInspectionModal'
 import { InspectionDetailPage } from './pages/InspectionDetailPage'
@@ -60,8 +61,21 @@ function routeToHash(route: AppRoute): string {
   }
 }
 
+function getInitialTheme(): 'light' | 'dark' {
+  try {
+    const attr = document.documentElement.getAttribute('data-theme')
+    if (attr === 'dark' || attr === 'light') return attr
+    const saved = localStorage.getItem('pavesight-theme')
+    if (saved === 'dark' || saved === 'light') return saved
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'light'
+}
+
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(window.location.hash))
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [inspections, setInspections] = useState<InspectionSummary[]>([])
   const [inspectionsLoaded, setInspectionsLoaded] = useState(false)
@@ -71,10 +85,49 @@ export default function App() {
   const [selectedDetail, setSelectedDetail] = useState<InspectionDetail | null>(null)
   const [detailError, setDetailError] = useState<string | null>(null)
 
+  const [preferredTracker, setPreferredTracker] = useState<string>('botsort.yaml')
+  const trackerUserPinnedRef = useRef(false)
+
   const [modalOpen, setModalOpen] = useState(false)
   const [modalInitialTab, setModalInitialTab] = useState<'upload' | 'rtsp'>('upload')
+  const [commandOpen, setCommandOpen] = useState(false)
 
   const userPinnedSelectionRef = useRef(false)
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light'
+      document.documentElement.setAttribute('data-theme', next)
+      document.documentElement.classList.toggle('dark', next === 'dark')
+      try {
+        localStorage.setItem('pavesight-theme', next)
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+  }, [theme])
+
+  useEffect(() => {
+    const handleGlobalKeys = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKeys)
+    return () => window.removeEventListener('keydown', handleGlobalKeys)
+  }, [])
+
+  const handleTrackerChange = useCallback((tracker: string) => {
+    trackerUserPinnedRef.current = true
+    setPreferredTracker(tracker)
+  }, [])
 
   const navigate = useCallback((next: AppRoute) => {
     setRoute(next)
@@ -104,7 +157,10 @@ export default function App() {
       setInspectionsLoaded(true)
       setApiOffline(false)
 
-      // Keep preview synced to the active inspection unless user manually chose another run
+      if (!trackerUserPinnedRef.current && healthRes.model.tracker) {
+        setPreferredTracker(healthRes.model.tracker)
+      }
+
       setSelectedId((prev) => {
         if (healthRes.active_inspection_id && !userPinnedSelectionRef.current) {
           return healthRes.active_inspection_id
@@ -145,16 +201,11 @@ export default function App() {
   const fetchDetail = useCallback(async (id: string) => {
     try {
       const detail = await getInspectionDetail(id)
-      setSelectedDetail((prev) => {
-        // Avoid overwriting if target changed mid-flight (handled by effect check too)
-        return detail.id === id ? detail : prev
-      })
+      setSelectedDetail((prev) => (detail.id === id ? detail : prev))
       setDetailError(null)
     } catch (err) {
       setDetailError(
-        err instanceof ApiError
-          ? err.message
-          : 'Failed to load inspection details.',
+        err instanceof ApiError ? err.message : 'Failed to load inspection details.',
       )
     }
   }, [])
@@ -263,8 +314,11 @@ export default function App() {
         route={route}
         health={health}
         apiOffline={apiOffline}
+        theme={theme}
         onNavigate={navigate}
         onOpenNewInspection={() => openModalTab('upload')}
+        onOpenCommandMenu={() => setCommandOpen(true)}
+        onToggleTheme={toggleTheme}
       >
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -280,6 +334,8 @@ export default function App() {
                 apiOffline={apiOffline}
                 inspections={inspections}
                 selectedInspection={activeDetailForOverview}
+                preferredTracker={preferredTracker}
+                onTrackerChange={handleTrackerChange}
                 onSelectPreview={handleSelectPreview}
                 onOpenReport={(id) => navigate({ page: 'inspection-detail', id })}
                 onViewAllInspections={() => navigate({ page: 'inspections' })}
@@ -313,6 +369,8 @@ export default function App() {
               <ModelStatusPage
                 health={health}
                 apiOffline={apiOffline}
+                preferredTracker={preferredTracker}
+                onTrackerChange={handleTrackerChange}
                 onReloadModel={handleReloadModel}
               />
             )}
@@ -325,10 +383,24 @@ export default function App() {
           model={health?.model ?? null}
           storage={health?.storage ?? null}
           hasActiveInspection={hasActiveRun}
+          preferredTracker={preferredTracker}
+          onTrackerChange={handleTrackerChange}
           onClose={() => setModalOpen(false)}
           onUpload={handleUpload}
           onStartRtsp={handleStartRtsp}
           onOpenModelStatus={() => navigate({ page: 'model' })}
+        />
+
+        <CommandPalette
+          open={commandOpen}
+          theme={theme}
+          inspections={inspections}
+          onClose={() => setCommandOpen(false)}
+          onNavigate={navigate}
+          onOpenUpload={() => openModalTab('upload')}
+          onOpenRtsp={() => openModalTab('rtsp')}
+          onToggleTheme={toggleTheme}
+          onSelectTracker={handleTrackerChange}
         />
       </Layout>
     </MotionConfig>

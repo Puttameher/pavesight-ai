@@ -53,39 +53,39 @@ export function InspectionsPage({
   const hasFilters = Boolean(search.trim() || statusFilter || sourceFilter)
 
   return (
-    <div className="space-y-3.5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-[1380px] space-y-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-7">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--ps-rule)] pb-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-[#EEF2F6]">
+          <p className="font-mono text-[10px] font-medium tracking-[0.12em] text-[var(--ps-cobalt-ink)] uppercase">
+            // Operational Archive
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
+            <h1 className="display-title text-[38px] text-[var(--ps-ink)] sm:text-[48px]">
               Inspections
             </h1>
-            <span className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.07] bg-[#13181E] px-2 py-0.5 font-mono text-[11px] text-[#8E9AA6] tabular-nums">
+            <span className="tag-boxed tabular-nums text-[var(--ps-ink-secondary)]">
               <AnimatedNumber value={filtered.length} format={formatInteger} />
-              <span className="text-[#5A6672]">/</span>
+              <span className="opacity-45">/</span>
               <AnimatedNumber value={inspections.length} format={formatInteger} />
             </span>
           </div>
-          <p className="mt-0.5 text-[12px] text-[#8E9AA6]">
-            Browse, filter, and download reports for all recorded road damage inspections.
+          <p className="mt-1.5 text-[12.5px] text-[var(--ps-ink-secondary)]">
+            Browse, filter, and download CSV, JSON, and annotated MP4 reports for recorded runs.
           </p>
         </div>
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.09em] text-[#5A6672]">
-          Operational archive
-        </span>
       </div>
 
       {/* Filter toolbar */}
-      <div className="panel-frame flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center">
+      <div className="panel-sheet flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6672]" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ps-cobalt-ink)]" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search filename, stream, checkpoint, or inspection ID..."
             aria-label="Search inspections"
-            className="h-8 w-full rounded-[4px] border border-white/[0.07] bg-[#07090B] pr-3 pl-8 text-[12px] text-[#EEF2F6] placeholder-[#5A6672] transition-colors focus:border-[#C6F135]/70 focus:outline-none"
+            className="h-8.5 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] pr-3 pl-8 font-mono text-[11.5px] text-[var(--ps-ink)] placeholder-[var(--ps-ink-muted)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
           />
         </div>
 
@@ -94,7 +94,7 @@ export function InspectionsPage({
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as '' | InspectionStatus)}
             aria-label="Filter by status"
-            className="h-8 rounded-[4px] border border-white/[0.07] bg-[#07090B] px-2.5 text-[11.5px] text-[#EEF2F6] transition-colors focus:border-[#C6F135]/70 focus:outline-none"
+            className="h-8.5 rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-2.5 font-mono text-[11px] text-[var(--ps-ink)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
           >
             {STATUS_FILTERS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -107,7 +107,7 @@ export function InspectionsPage({
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value as '' | SourceType)}
             aria-label="Filter by source type"
-            className="h-8 rounded-[4px] border border-white/[0.07] bg-[#07090B] px-2.5 text-[11.5px] text-[#EEF2F6] transition-colors focus:border-[#C6F135]/70 focus:outline-none"
+            className="h-8.5 rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-2.5 font-mono text-[11px] text-[var(--ps-ink)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
           >
             {SOURCE_FILTERS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -125,7 +125,7 @@ export function InspectionsPage({
                 setStatusFilter('')
                 setSourceFilter('')
               }}
-              className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-white/[0.14] bg-[#13181E] px-2.5 text-[11.5px] text-[#8E9AA6] transition-colors hover:bg-[#192028] hover:text-[#EEF2F6]"
+              className="btn-outline-editorial h-8.5 px-2.5 font-mono text-[10.5px] tracking-[0.06em] uppercase"
             >
               <X className="h-3 w-3" />
               Clear
@@ -135,13 +135,13 @@ export function InspectionsPage({
       </div>
 
       {loading && inspections.length === 0 ? (
-        <div className="panel-frame px-4 py-12 text-center font-mono text-[11.5px] text-[#5A6672]">
+        <div className="panel-sheet px-4 py-14 text-center font-mono text-[11.5px] text-[var(--ps-ink-muted)]">
           Loading inspection archive...
         </div>
       ) : (
         <InspectionTable
           inspections={filtered}
-          title="Inspection archive"
+          title="Recorded Runs"
           emptyMessage={
             hasFilters
               ? 'No inspections match the active filters.'

@@ -25,7 +25,7 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
 
   if (inspection.annotated_video_available && !videoFailed) {
     return (
-      <div className="relative h-full w-full bg-[#07090B]">
+      <div className="relative h-full w-full bg-[#090b1f]">
         <video
           key={`${inspection.id}-${inspection.completed_at ?? 'done'}`}
           controls
@@ -33,7 +33,7 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
           preload="metadata"
           poster={previewFailed ? undefined : previewUrl}
           onError={() => setVideoFailed(true)}
-          className="h-full w-full bg-[#07090B] object-contain"
+          className="h-full w-full bg-[#090b1f] object-contain"
         >
           <source src={videoUrl} type="video/mp4" />
           Your browser cannot play this video codec directly.
@@ -43,7 +43,7 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
   }
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#07090B]">
+    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#090b1f] text-[#f2f3f8]">
       {!previewFailed && (
         <img
           src={previewUrl}
@@ -53,31 +53,22 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
         />
       )}
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at center, rgba(7,9,11,0.35) 0%, rgba(7,9,11,0.88) 78%)',
-        }}
-      />
-
-      <div className="glass-dock relative z-10 mx-4 max-w-md rounded-[6px] border border-white/[0.14] p-5 text-center shadow-2xl">
-        <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/[0.07] bg-[#13181E]">
+      <div className="relative z-10 mx-4 max-w-md rounded-[2px] border border-white/25 bg-[#090b1f]/90 p-5 text-center backdrop-blur-md">
+        <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-[2px] border border-white/20 bg-white/5">
           {inspection.annotated_video_available ? (
-            <AlertTriangle className="h-4 w-4 text-[#E5B84B]" />
+            <AlertTriangle className="h-4 w-4 text-[#f2b44f]" />
           ) : (
-            <Film className="h-4 w-4 text-[#5A6672]" />
+            <Film className="h-4 w-4 text-[#b4badd]" />
           )}
         </div>
 
-        <p className="mt-3 text-[13px] font-medium tracking-[-0.01em] text-[#EEF2F6]">
+        <p className="mt-3 font-display text-[20px] font-normal tracking-[-0.01em] text-white uppercase">
           {inspection.annotated_video_available
-            ? 'Inline playback is unsupported by this browser'
+            ? 'Inline playback unsupported'
             : 'No annotated MP4 available'}
         </p>
 
-        <p className="mt-1.5 text-[12px] leading-relaxed text-[#8E9AA6]">
+        <p className="mt-1.5 text-[12px] leading-relaxed text-[#b4badd]">
           {inspection.annotated_video_available
             ? `The recorded file uses codec "${inspection.output_codec ?? 'unknown'}" (commonly mp4v), which some Chromium builds cannot decode inline. Download the MP4 to view it locally.`
             : inspection.error_message
@@ -89,10 +80,10 @@ export function AnnotatedVideoPlayer({ inspection }: AnnotatedVideoPlayerProps) 
           <motion.a
             href={videoUrl}
             whileTap={{ scale: 0.97 }}
-            className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#C6F135] px-3.5 text-[12px] font-semibold text-[#07090B] transition-colors hover:bg-[#9DC124]"
+            className="btn-cobalt mt-4 h-8.5 px-4 font-mono text-[10.5px] tracking-[0.07em] uppercase"
           >
             <Download className="h-3.5 w-3.5" />
-            Download annotated MP4
+            Download MP4
           </motion.a>
         )}
       </div>

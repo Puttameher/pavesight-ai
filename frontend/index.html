@@ -1,17 +1,40 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="PaveSight AI — Minimalist aerial road damage inspection workbench powered by YOLO11n, BoT-SORT Drone GMC, and ByteTrack."
+    />
     <title>PaveSight AI — Aerial Road Inspection</title>
+    <script>
+      ;(function () {
+        try {
+          var saved = localStorage.getItem('pavesight-theme')
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'light'
+                : 'light'
+          document.documentElement.setAttribute('data-theme', theme)
+          document.documentElement.classList.toggle('dark', theme === 'dark')
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Mona+Sans:ital,wdth,wght@0,75..125,300..800;1,75..125,400&family=Oswald:wght@300;400;500;600&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="obsidian-grain ambient-grid bg-[#07090B] text-[#EEF2F6] antialiased selection:bg-[#C6F135]/25 selection:text-[#EEF2F6]">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  Image as ImageIcon,
   Radio,
   SlidersHorizontal,
   Square,
@@ -36,6 +37,8 @@ interface VideoWorkspaceProps {
   model: ModelStatusResponse | null
   storage: StorageInfoResponse | null
   hasAnyInspections: boolean
+  preferredTracker: string
+  onTrackerChange: (tracker: string) => void
   onUpload: (file: File, options: InspectionTuningOptions) => Promise<void>
   onStartRtsp: (streamUrl: string, options: InspectionTuningOptions) => Promise<void>
   onStop: (id: string) => Promise<void>
@@ -46,7 +49,7 @@ interface VideoWorkspaceProps {
 
 function getStandbyModelPill(model: ModelStatusResponse | null): { label: string; dot: string } {
   if (!model) {
-    return { label: 'SYSTEM INIT', dot: 'bg-[#5A6672]' }
+    return { label: 'SYSTEM INIT', dot: 'bg-[var(--ps-ink-muted)]' }
   }
   switch (model.status) {
     case 'loaded': {
@@ -55,15 +58,15 @@ function getStandbyModelPill(model: ModelStatusResponse | null): { label: string
         : 'MODEL'
       return {
         label: `${cleanName} · ${model.device.toUpperCase()}`,
-        dot: 'bg-[#5DD389] shadow-[0_0_6px_rgba(93,211,137,0.6)]',
+        dot: 'bg-[var(--ps-ok)]',
       }
     }
     case 'not_configured':
-      return { label: 'MODEL UNCONFIGURED', dot: 'bg-[#E5B84B]' }
+      return { label: 'WEIGHTS NEEDED', dot: 'bg-[var(--ps-warn)]' }
     case 'unsupported_classes':
-      return { label: 'CLASS MISMATCH', dot: 'bg-[#E6834D]' }
+      return { label: 'CLASS MISMATCH', dot: 'bg-[var(--ps-d20)]' }
     case 'error':
-      return { label: 'MODEL ERROR', dot: 'bg-[#EB5757]' }
+      return { label: 'MODEL ERROR', dot: 'bg-[var(--ps-err)]' }
   }
 }
 
@@ -73,6 +76,8 @@ export function VideoWorkspace({
   model,
   storage,
   hasAnyInspections,
+  preferredTracker,
+  onTrackerChange,
   onUpload,
   onStartRtsp,
   onStop,
@@ -82,9 +87,9 @@ export function VideoWorkspace({
 }: VideoWorkspaceProps) {
   const [rtspUrl, setRtspUrl] = useState('')
   const [showTuning, setShowTuning] = useState(false)
-  const [confidence, setConfidence] = useState<number>(model?.confidence_threshold ?? 0.25)
+  const [standbyMode, setStandbyMode] = useState<'engraving' | 'aerial'>('engraving')
+  const [confidence, setConfidence] = useState<number>(model?.confidence_threshold ?? 0.35)
   const [sampleFps, setSampleFps] = useState<number>(model?.frame_sample_fps ?? 5)
-  const [tracker, setTracker] = useState<string>(model?.tracker ?? 'botsort.yaml')
   const [busyAction, setBusyAction] = useState<'upload' | 'rtsp' | 'stop' | null>(null)
   const [error, setError] = useState<{ message: string; code: string | null } | null>(null)
   const [streamError, setStreamError] = useState(false)
@@ -100,8 +105,7 @@ export function VideoWorkspace({
     if (!model) return
     setConfidence(model.confidence_threshold)
     setSampleFps(model.frame_sample_fps)
-    setTracker(model.tracker || 'botsort.yaml')
-  }, [model?.confidence_threshold, model?.frame_sample_fps, model?.tracker])
+  }, [model?.confidence_threshold, model?.frame_sample_fps])
 
   const isSelectedActive = isInspectionActive(selectedInspection?.status)
   const isStandby = !selectedInspection
@@ -135,7 +139,7 @@ export function VideoWorkspace({
   const tuningOptions = (): InspectionTuningOptions => ({
     confidence_threshold: confidence,
     frame_sample_fps: sampleFps,
-    tracker,
+    tracker: preferredTracker,
   })
 
   const handleFileChange = async (file: File | null) => {
@@ -245,29 +249,23 @@ export function VideoWorkspace({
   })()
 
   const actionDock = (
-    <div
-      className={
-        isStandby
-          ? 'rounded-b-[6px] border-t border-white/[0.07] bg-[#0B0E12]/90 p-3 sm:absolute sm:inset-x-3 sm:bottom-3 sm:z-20 sm:rounded-[6px] sm:border sm:border-white/[0.11] sm:bg-[#0A0D11]/78 sm:p-2 sm:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_44px_-18px_rgba(0,0,0,0.9),0_2px_8px_rgba(0,0,0,0.55)] sm:backdrop-blur-xl sm:saturate-[160%]'
-          : 'rounded-b-[6px] border-t border-white/[0.07] bg-[#0B0E12]/90 p-3'
-      }
-    >
+    <div className="border-t border-[var(--ps-rule)] bg-[var(--ps-surface)] p-2.5 sm:p-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
           type="button"
           disabled={busyAction !== null || hasActiveRun}
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.12] bg-[#13181E]/90 px-3 text-[12px] font-medium text-[#EEF2F6] transition-colors hover:border-[#C6F135]/70 hover:text-[#C6F135] disabled:opacity-50"
+          className="btn-outline-editorial h-8.5 shrink-0 px-3 font-mono text-[10.5px] tracking-[0.06em] uppercase"
         >
           <Upload className="h-3.5 w-3.5" />
           <span className="whitespace-nowrap">
-            {busyAction === 'upload' ? 'Uploading...' : 'Upload footage'}
+            {busyAction === 'upload' ? 'Uploading...' : 'Upload file'}
           </span>
         </button>
 
         <form onSubmit={handleConnectRtsp} className="flex min-w-0 flex-1 items-center gap-1.5">
           <div className="relative min-w-0 flex-1">
-            <Radio className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6672]" />
+            <Radio className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ps-ink-muted)]" />
             <input
               ref={rtspInputRef}
               type="url"
@@ -276,15 +274,15 @@ export function VideoWorkspace({
               disabled={busyAction !== null || hasActiveRun}
               placeholder="rtsp://camera-host:554/stream"
               aria-label="RTSP stream URL"
-              className="h-8 w-full rounded-[4px] border border-white/[0.08] bg-[#07090B]/85 pr-2.5 pl-8 font-mono text-[11.5px] text-[#EEF2F6] placeholder-[#5A6672] transition-colors focus:border-[#C6F135]/75 focus:outline-none disabled:opacity-50"
+              className="h-8.5 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] pr-2.5 pl-8 font-mono text-[11.5px] text-[var(--ps-ink)] placeholder-[var(--ps-ink-muted)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none disabled:opacity-50"
             />
           </div>
           <button
             type="submit"
             disabled={busyAction !== null || hasActiveRun}
-            className="inline-flex h-8 shrink-0 items-center justify-center rounded-[4px] border border-white/[0.12] bg-[#13181E]/90 px-3 text-[12px] font-medium text-[#EEF2F6] transition-colors hover:border-[#5EC8D8]/70 hover:text-[#5EC8D8] disabled:opacity-50"
+            className="btn-outline-editorial h-8.5 shrink-0 px-3 font-mono text-[10.5px] tracking-[0.06em] uppercase"
           >
-            {busyAction === 'rtsp' ? 'Connecting...' : 'Connect'}
+            {busyAction === 'rtsp' ? 'Linking...' : 'Connect'}
           </button>
         </form>
 
@@ -294,7 +292,7 @@ export function VideoWorkspace({
               type="button"
               onClick={handleStop}
               disabled={busyAction === 'stop'}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border border-[#EB5757]/40 bg-[#EB5757]/15 px-2.5 text-[12px] font-medium text-[#EB5757] transition-colors hover:bg-[#EB5757]/25 disabled:opacity-50"
+              className="inline-flex h-8.5 shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--ps-err)]/45 bg-[var(--ps-err-bg)] px-2.5 font-mono text-[10.5px] font-medium tracking-[0.06em] text-[var(--ps-err)] uppercase transition-colors hover:bg-[var(--ps-err)] hover:text-white disabled:opacity-50"
             >
               <Square className="h-3 w-3 fill-current" />
               Stop
@@ -306,14 +304,14 @@ export function VideoWorkspace({
               type="button"
               onClick={() => setShowTuning((prev) => !prev)}
               aria-expanded={showTuning}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] transition-colors ${
+              className={`inline-flex h-8.5 shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-[10.5px] font-medium tracking-[0.06em] uppercase transition-colors ${
                 showTuning
-                  ? 'border-[#C6F135]/45 bg-[#C6F135]/10 text-[#C6F135]'
-                  : 'border-white/[0.08] bg-[#07090B]/65 text-[#8E9AA6] hover:border-white/[0.16] hover:text-[#EEF2F6]'
+                  ? 'border-[var(--ps-cobalt)] bg-[var(--ps-cobalt)] text-white'
+                  : 'border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] text-[var(--ps-ink-secondary)] hover:border-[var(--ps-cobalt)] hover:text-[var(--ps-cobalt-ink)]'
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Parameters</span>
+              <span className="hidden lg:inline">Params</span>
               {showTuning ? (
                 <ChevronUp className="h-3.5 w-3.5" />
               ) : (
@@ -330,23 +328,21 @@ export function VideoWorkspace({
                   transition={SPRING_PANEL}
                   role="dialog"
                   aria-label="Inference parameters"
-                  className="glass-dock absolute right-0 bottom-full z-30 mb-2 w-[min(calc(100vw-3rem),440px)] rounded-[6px] p-3.5"
+                  className="panel-dock absolute right-0 bottom-full z-30 mb-2 w-[min(calc(100vw-3rem),500px)] p-4"
                 >
-                  <div className="mb-2.5 flex items-center justify-between border-b border-white/[0.07] pb-2">
-                    <span className="font-mono text-[10px] font-medium tracking-[0.09em] text-[#8E9AA6] uppercase">
-                      Inference parameters
+                  <div className="mb-3 flex items-center justify-between border-b border-dotted border-[var(--ps-rule-dot)] pb-2">
+                    <span className="font-mono text-[10px] font-medium tracking-[0.09em] text-[var(--ps-ink)] uppercase">
+                      // Inference Parameters
                     </span>
-                    <span className="font-mono text-[10px] text-[#5A6672]">
-                      ESC to close
-                    </span>
+                    <span className="ps-kbd">ESC</span>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="grid gap-3.5 sm:grid-cols-[1fr_84px_1.7fr]">
                     <div>
-                      <div className="flex items-center justify-between text-[11px]">
-                        <label htmlFor="ws-conf" className="text-[#8E9AA6]">
-                          Confidence
+                      <div className="flex items-center justify-between font-mono text-[10.5px]">
+                        <label htmlFor="ws-conf" className="text-[var(--ps-ink-secondary)]">
+                          Conf
                         </label>
-                        <span className="font-mono text-[#EEF2F6] tabular-nums">
+                        <span className="font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
                           {confidence.toFixed(2)}
                         </span>
                       </div>
@@ -358,12 +354,15 @@ export function VideoWorkspace({
                         step={0.05}
                         value={confidence}
                         onChange={(e) => setConfidence(Number(e.target.value))}
-                        className="range-lime mt-2 w-full"
+                        className="range-cobalt mt-2.5 w-full"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="ws-fps" className="block text-[11px] text-[#8E9AA6]">
+                      <label
+                        htmlFor="ws-fps"
+                        className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
+                      >
                         Sample FPS
                       </label>
                       <input
@@ -377,19 +376,22 @@ export function VideoWorkspace({
                           const val = Number(e.target.value)
                           if (!Number.isNaN(val)) setSampleFps(val)
                         }}
-                        className="mt-1 h-8 w-full rounded-[4px] border border-white/[0.12] bg-[#07090B]/90 px-2 font-mono text-[11.5px] text-[#EEF2F6] tabular-nums focus:border-[#C6F135] focus:outline-none"
+                        className="mt-1.5 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-2 font-mono text-[11.5px] text-[var(--ps-ink)] tabular-nums focus:border-[var(--ps-cobalt)] focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="ws-tracker" className="block text-[11px] text-[#8E9AA6]">
+                      <label
+                        htmlFor="ws-tracker"
+                        className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
+                      >
                         Tracker
                       </label>
                       <select
                         id="ws-tracker"
-                        value={tracker}
-                        onChange={(e) => setTracker(e.target.value)}
-                        className="mt-1 h-8 w-full rounded-[4px] border border-white/[0.12] bg-[#07090B]/90 px-2 text-[11.5px] text-[#EEF2F6] focus:border-[#C6F135] focus:outline-none"
+                        value={preferredTracker}
+                        onChange={(e) => onTrackerChange(e.target.value)}
+                        className="mt-1.5 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] pr-6 pl-2 text-[11.5px] text-[var(--ps-ink)] focus:border-[var(--ps-cobalt)] focus:outline-none"
                       >
                         {TRACKER_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -409,7 +411,7 @@ export function VideoWorkspace({
   )
 
   return (
-    <section className="panel-frame flex flex-col">
+    <section className="panel-sheet flex flex-col">
       <input
         ref={fileInputRef}
         type="file"
@@ -422,15 +424,18 @@ export function VideoWorkspace({
       />
 
       {/* Viewport header strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[6px] border-b border-white/[0.07] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ps-rule)] px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[#EEF2F6]">
-            Monitoring viewport
+          <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[var(--ps-cobalt-ink)] uppercase">
+            // Stage
+          </span>
+          <h2 className="font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
+            Optical Viewport
           </h2>
           {selectedInspection && (
             <>
-              <span className="text-white/[0.18]">/</span>
-              <span className="max-w-[180px] truncate font-mono text-[11.5px] text-[#8E9AA6] sm:max-w-[280px]">
+              <span className="text-[var(--ps-rule-strong)]">/</span>
+              <span className="max-w-[180px] truncate font-mono text-[11px] text-[var(--ps-ink-secondary)] sm:max-w-[260px]">
                 {selectedInspection.source_name}
               </span>
               <InspectionStatusBadge status={selectedInspection.status} />
@@ -438,47 +443,76 @@ export function VideoWorkspace({
           )}
         </div>
 
-        {selectedInspection ? (
-          <div className="flex items-center gap-3 font-mono text-[11px] text-[#8E9AA6] tabular-nums">
-            {selectedInspection.video_width && selectedInspection.video_height && (
-              <span className="hidden sm:inline">
-                {selectedInspection.video_width}×{selectedInspection.video_height}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => onOpenReport(selectedInspection.id)}
-              className="font-sans text-[12px] font-medium text-[#5EC8D8] transition-colors hover:text-[#EEF2F6]"
+        <div className="flex items-center gap-2">
+          {isStandby && (
+            <div
+              role="group"
+              aria-label="Standby plate visual mode"
+              className="inline-flex rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] p-0.5"
             >
-              Open report
-            </button>
-          </div>
-        ) : (
-          <span className="hidden font-mono text-[10px] tracking-[0.09em] text-[#5A6672] uppercase sm:inline">
-            {hasAnyInspections ? 'Select run below or start capture' : 'Awaiting video source'}
-          </span>
-        )}
+              <button
+                type="button"
+                onClick={() => setStandbyMode('engraving')}
+                className={`rounded-[1px] px-2 py-0.5 font-mono text-[9.5px] font-medium tracking-[0.07em] uppercase transition-colors ${
+                  standbyMode === 'engraving'
+                    ? 'bg-[var(--ps-cobalt)] text-white'
+                    : 'text-[var(--ps-ink-secondary)] hover:text-[var(--ps-ink)]'
+                }`}
+              >
+                Plate
+              </button>
+              <button
+                type="button"
+                onClick={() => setStandbyMode('aerial')}
+                className={`inline-flex items-center gap-1 rounded-[1px] px-2 py-0.5 font-mono text-[9.5px] font-medium tracking-[0.07em] uppercase transition-colors ${
+                  standbyMode === 'aerial'
+                    ? 'bg-[var(--ps-cobalt)] text-white'
+                    : 'text-[var(--ps-ink-secondary)] hover:text-[var(--ps-ink)]'
+                }`}
+              >
+                <ImageIcon className="h-2.5 w-2.5" />
+                Aerial
+              </button>
+            </div>
+          )}
+
+          {selectedInspection ? (
+            <div className="flex items-center gap-3 font-mono text-[10.5px] text-[var(--ps-ink-secondary)] tabular-nums">
+              {selectedInspection.video_width && selectedInspection.video_height && (
+                <span className="hidden sm:inline">
+                  {selectedInspection.video_width}×{selectedInspection.video_height}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenReport(selectedInspection.id)}
+                className="font-mono text-[10.5px] font-medium tracking-[0.06em] text-[var(--ps-cobalt-ink)] uppercase hover:underline hover:underline-offset-4"
+              >
+                Open report →
+              </button>
+            </div>
+          ) : (
+            <span className="hidden font-mono text-[9.5px] tracking-[0.08em] text-[var(--ps-ink-muted)] uppercase sm:inline">
+              {hasAnyInspections ? 'Select run below' : 'Awaiting source'}
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* Optical bay + unified action dock (single DOM instance, zero duplicate IDs/refs) */}
-      <div className="relative">
-      <div
-        className={`viewport-brackets relative w-full bg-[#07090B] ${
-          isStandby ? 'min-h-[300px] sm:min-h-0 sm:aspect-video sm:rounded-b-[6px]' : 'aspect-video'
-        }`}
-      >
+      {/* Optical Bay */}
+      <div className="relative aspect-video w-full overflow-hidden bg-[var(--ps-art-plate)]">
         {isSelectedActive && selectedInspection ? (
-          <div className="relative h-full w-full overflow-hidden">
-            <span className="viewport-bracket viewport-bracket--tl" aria-hidden="true" />
-            <span className="viewport-bracket viewport-bracket--tr" aria-hidden="true" />
+          <div className="relative h-full w-full bg-[#090b1f]">
+            <span className="ps-bracket ps-bracket--tl" aria-hidden="true" />
+            <span className="ps-bracket ps-bracket--tr" aria-hidden="true" />
 
             {streamError ? (
-              <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
-                <AlertCircle className="h-6 w-6 text-[#E5B84B]" />
-                <p className="mt-2.5 text-[13px] font-medium text-[#EEF2F6]">
+              <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center text-[#f2f3f8]">
+                <AlertCircle className="h-6 w-6 text-[#f2b44f]" />
+                <p className="mt-2.5 font-display text-[20px] uppercase">
                   Waiting for live video frames
                 </p>
-                <p className="mt-1 max-w-sm text-[12px] text-[#8E9AA6]">
+                <p className="mt-1 max-w-sm text-[12px] text-[#b4badd]">
                   The MJPEG stream interrupted or is still initializing. Telemetry updates will
                   continue automatically.
                 </p>
@@ -493,37 +527,31 @@ export function VideoWorkspace({
               />
             )}
 
-            {/* Top-left live optical tag */}
-            <div className="pointer-events-none absolute top-3.5 left-5 z-20 inline-flex items-center gap-2 rounded-[4px] border border-white/[0.12] bg-[#07090B]/70 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-[#EEF2F6] uppercase backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#C6F135] shadow-[0_0_8px_rgba(198,241,53,0.85)] animate-pulse" />
+            <div className="pointer-events-none absolute top-3.5 left-5 z-20 inline-flex items-center gap-2 rounded-[2px] border border-white/25 bg-[#090b1f]/80 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-white uppercase">
+              <span className="h-1.5 w-1.5 rounded-[1px] bg-[#6b85ff] animate-pulse" />
               <span>{selectedInspection.status === 'queued' ? 'QUEUED' : 'LIVE FEED'}</span>
-              <span className="text-white/[0.2]">·</span>
-              <span className="text-[#8E9AA6]">
+              <span className="text-white/30">|</span>
+              <span className="text-white/75">
                 {selectedInspection.source_type === 'rtsp' ? 'RTSP' : 'UPLOAD'}
               </span>
             </div>
 
-            {/* Floating glass telemetry bar */}
-            <div className="glass-dock absolute inset-x-2.5 bottom-2.5 z-20 overflow-hidden rounded-[5px]">
+            <div className="panel-dock absolute inset-x-2.5 bottom-2.5 z-20 overflow-hidden bg-[#090b1f]/90 text-white">
               {selectedInspection.source_type === 'upload' && clampedProgress !== null && (
-                <div className="h-[2px] w-full bg-white/[0.08]">
+                <div className="h-[2px] w-full bg-white/15">
                   <motion.div
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: clampedProgress }}
                     transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    className="h-full w-full origin-left bg-[#C6F135] shadow-[0_0_8px_rgba(198,241,53,0.65)]"
+                    className="h-full w-full origin-left bg-[#6b85ff]"
                   />
                 </div>
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] tabular-nums">
-                  <span className="inline-flex items-center gap-1.5 text-[#C6F135]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#C6F135] animate-pulse" />
-                    {selectedInspection.status === 'queued' ? 'QUEUED' : 'LIVE'}
-                  </span>
-                  <span className="text-[#8E9AA6]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] tabular-nums">
+                  <span className="text-white/75">
                     Frame{' '}
-                    <span className="text-[#EEF2F6]">
+                    <span className="text-white">
                       {formatInteger(selectedInspection.frames_processed)}
                     </span>
                     {selectedInspection.total_frames
@@ -531,21 +559,13 @@ export function VideoWorkspace({
                       : ''}
                   </span>
                   {progress !== null && (
-                    <span className="text-[#C6F135]">{formatPercent(progress, 0)}</span>
+                    <span className="text-[#7d96ff]">{formatPercent(progress, 0)}</span>
                   )}
-                  <span className="text-[#8E9AA6]">
-                    Proc{' '}
-                    <span className="text-[#EEF2F6]">
-                      {formatFps(selectedInspection.processing_fps)}
-                    </span>{' '}
-                    fps
+                  <span className="text-white/75">
+                    Proc <span className="text-white">{formatFps(selectedInspection.processing_fps)}</span> fps
                   </span>
-                  <span className="hidden text-[#8E9AA6] sm:inline">
-                    Infer{' '}
-                    <span className="text-[#5EC8D8]">
-                      {formatFps(selectedInspection.inference_fps)}
-                    </span>{' '}
-                    fps
+                  <span className="hidden text-white/75 sm:inline">
+                    Infer <span className="text-[#7d96ff]">{formatFps(selectedInspection.inference_fps)}</span> fps
                   </span>
                 </div>
 
@@ -555,139 +575,164 @@ export function VideoWorkspace({
                   transition={SPRING_CRISP}
                   onClick={handleStop}
                   disabled={busyAction === 'stop'}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[4px] border border-[#EB5757]/40 bg-[#EB5757]/15 px-2.5 text-[11.5px] font-medium text-[#EB5757] transition-colors hover:bg-[#EB5757]/25 disabled:opacity-50"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[2px] border border-[#ff6479]/50 bg-[#ff6479]/15 px-2.5 font-mono text-[10px] font-medium tracking-[0.06em] text-[#ff8e9e] uppercase transition-colors hover:bg-[#ff6479] hover:text-white disabled:opacity-50"
                 >
-                  <Square className="h-3 w-3 fill-current" />
+                  <Square className="h-2.5 w-2.5 fill-current" />
                   {busyAction === 'stop' ? 'Stopping...' : 'Stop'}
                 </motion.button>
               </div>
             </div>
           </div>
         ) : selectedInspection ? (
-          <div className="h-full w-full overflow-hidden">
+          <div className="h-full w-full bg-[#090b1f]">
             <AnnotatedVideoPlayer inspection={selectedInspection} />
           </div>
         ) : (
-          /* Standby optical bay with aerial highway feed */
-          <div className="relative h-full w-full">
-            {/* Clipped imagery & atmospheric layers */}
-            <div className="absolute inset-0 overflow-hidden sm:rounded-b-[6px]">
-              <img
-                src="/assets/aerial-highway-standby.jpg"
-                alt=""
-                aria-hidden="true"
-                className="standby-ken-burns pointer-events-none h-full w-full object-cover opacity-55 contrast-[1.08] saturate-[0.72]"
-              />
+          /* Standby optical bay: toggles cleanly between custom Cobalt Engraving Plate and Aerial Photo */
+          <div className="ps-engraving-frame relative h-full w-full">
+            <AnimatePresence mode="wait" initial={false}>
+              {standbyMode === 'engraving' ? (
+                <motion.img
+                  key="plate-engraving"
+                  src="/assets/hero-survey-engrave.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="ps-engraving-img ps-ken-burns pointer-events-none h-full w-full object-cover"
+                />
+              ) : (
+                <motion.img
+                  key="plate-aerial"
+                  src="/assets/aerial-highway-standby.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 0.92 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="ps-ken-burns pointer-events-none h-full w-full object-cover contrast-[1.08] saturate-[0.7]"
+                />
+              )}
+            </AnimatePresence>
 
-              {/* Radial & edge vignette melting smoothly into obsidian canvas */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 85% 75% at 50% 42%, rgba(7,9,11,0.12) 0%, rgba(7,9,11,0.58) 70%, rgba(7,9,11,0.92) 100%)',
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(7,9,11,0.72) 0%, transparent 24%, transparent 50%, rgba(7,9,11,0.74) 80%, rgba(7,9,11,0.94) 100%)',
-                }}
-              />
-
-              {/* Moving cyan optical scanline */}
-              <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                <div className="optical-scanline absolute inset-0" />
-              </div>
-
-              {/* Corner reticle brackets */}
-              <span className="viewport-bracket viewport-bracket--tl" aria-hidden="true" />
-              <span className="viewport-bracket viewport-bracket--tr" aria-hidden="true" />
-              <span className="viewport-bracket viewport-bracket--bl" aria-hidden="true" />
-              <span className="viewport-bracket viewport-bracket--br" aria-hidden="true" />
-
-              {/* Subtle mid-edge calibration ticks (keeping highway road completely clear) */}
-              <div aria-hidden="true" className="pointer-events-none absolute top-2.5 left-1/2 h-2 w-px -translate-x-1/2 bg-white/[0.26]" />
-              <div aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-1/2 h-2 w-px -translate-x-1/2 bg-white/[0.26]" />
-              <div aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 h-px w-2 -translate-y-1/2 bg-white/[0.26]" />
-              <div aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 h-px w-2 -translate-y-1/2 bg-white/[0.26]" />
+            {/* Moving cobalt optical scanline */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              <div className="ps-scanline absolute inset-0" />
             </div>
+
+            {/* Subtle top/bottom fade scrim to anchor typography legibly */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  standbyMode === 'engraving'
+                    ? 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 48%, color-mix(in oklab, var(--ps-surface) 92%, transparent) 100%)'
+                    : 'linear-gradient(180deg, rgba(9,11,31,0.5) 0%, rgba(9,11,31,0.12) 40%, rgba(9,11,31,0.88) 100%)',
+              }}
+            />
+
+            {/* Corner reticles */}
+            <span
+              className="ps-bracket ps-bracket--tl"
+              style={standbyMode === 'aerial' ? { borderColor: '#f4f4f8' } : undefined}
+              aria-hidden="true"
+            />
+            <span
+              className="ps-bracket ps-bracket--tr"
+              style={standbyMode === 'aerial' ? { borderColor: '#f4f4f8' } : undefined}
+              aria-hidden="true"
+            />
 
             {/* Top HUD telemetry rails */}
-            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 sm:inset-x-5 sm:top-4">
-              <div className="inline-flex items-center gap-2 rounded-[4px] border border-white/[0.11] bg-[#07090B]/65 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] uppercase backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#5EC8D8] shadow-[0_0_6px_rgba(94,200,216,0.75)]" />
-                <span className="text-[#EEF2F6]">OPTICAL BAY // STANDBY</span>
-                <span className="hidden text-white/[0.18] sm:inline">|</span>
-                <span className="hidden items-center gap-1.5 text-[#8E9AA6] sm:inline-flex">
-                  <span className={`h-1.5 w-1.5 rounded-full ${standbyModelPill.dot}`} />
-                  {standbyModelPill.label}
+            <div className="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex flex-wrap items-center justify-between gap-2">
+              <div
+                className={`inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] font-medium tracking-[0.08em] uppercase ${
+                  standbyMode === 'aerial'
+                    ? 'border-white/28 bg-[#090b1f]/80 text-white'
+                    : 'border-[var(--ps-rule-strong)] bg-[var(--ps-surface)]/92 text-[var(--ps-ink)]'
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-[1px] ${standbyModelPill.dot}`} />
+                <span>{standbyModelPill.label}</span>
+                <span className="opacity-35">|</span>
+                <span className={standbyMode === 'aerial' ? 'text-[#7d96ff]' : 'text-[var(--ps-cobalt-ink)]'}>
+                  {preferredTracker.replace('.yaml', '')}
                 </span>
               </div>
 
-              <div className="hidden items-center gap-2 rounded-[4px] border border-white/[0.11] bg-[#07090B]/65 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-[#8E9AA6] uppercase backdrop-blur-md sm:inline-flex">
-                <span className="text-[#EEF2F6]">16:9 · READY</span>
-                <span className="text-white/[0.18]">|</span>
-                <span className="flex items-center gap-1.5">
-                  {expectedClassCodes.map((code) => (
-                    <span key={code} className="text-[#8E9AA6]">
-                      {code}
-                    </span>
-                  ))}
-                </span>
+              <div
+                className={`hidden items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] tracking-[0.08em] uppercase sm:inline-flex ${
+                  standbyMode === 'aerial'
+                    ? 'border-white/28 bg-[#090b1f]/80 text-white/85'
+                    : 'border-[var(--ps-rule-strong)] bg-[var(--ps-surface)]/92 text-[var(--ps-ink-secondary)]'
+                }`}
+              >
+                <span>RDD2022</span>
+                <span className="opacity-35">·</span>
+                <span>{expectedClassCodes.join(' ')}</span>
               </div>
             </div>
 
-            {/* Center-lower translucent prompt hovering gracefully over the highway */}
-            <div className="relative z-10 flex h-full min-h-[300px] flex-col items-center justify-end px-5 pb-7 text-center sm:min-h-0 sm:pb-[76px] lg:pb-[84px]">
-              <div className="max-w-lg">
-                <p className="font-mono text-[10px] tracking-[0.11em] text-[#5EC8D8] uppercase sm:hidden">
-                  {standbyModelPill.label}
+            {/* Bottom call-to-action strip inside standby bay */}
+            <div className="absolute inset-x-4 bottom-4 z-20 flex flex-wrap items-end justify-between gap-3 sm:inset-x-5 sm:bottom-5">
+              <div className="max-w-md">
+                <p
+                  className={`font-mono text-[9.5px] font-medium tracking-[0.11em] uppercase ${
+                    standbyMode === 'aerial' ? 'text-[#9bb0ff]' : 'text-[var(--ps-cobalt-ink)]'
+                  }`}
+                >
+                  // Ready For Inference
                 </p>
-                <p className="mt-1 text-[14px] leading-snug font-medium tracking-[-0.01em] text-[#EEF2F6] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:mt-0 sm:text-[15px]">
-                  Start your first road inspection by uploading drone footage or connecting a camera.
+                <p
+                  className={`mt-1 text-[13.5px] leading-snug font-medium ${
+                    standbyMode === 'aerial' ? 'text-white' : 'text-[var(--ps-ink)]'
+                  }`}
+                >
+                  Upload drone footage or connect an RTSP feed to run live crack detection and
+                  BoT-SORT tracking.
                 </p>
-                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2.5">
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.97 }}
-                    transition={SPRING_CRISP}
-                    onClick={() => onOpenModalTab('upload')}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#C6F135] px-3.5 text-[12.5px] font-semibold text-[#07090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_20px_-8px_rgba(198,241,53,0.45)] transition-colors hover:bg-[#D2F554]"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    Upload footage
-                  </motion.button>
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.97 }}
-                    transition={SPRING_CRISP}
-                    onClick={() => onOpenModalTab('rtsp')}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-white/[0.16] bg-[#07090B]/60 px-3.5 text-[12.5px] font-medium text-[#EEF2F6] backdrop-blur-md transition-colors hover:border-[#5EC8D8]/70 hover:text-[#5EC8D8]"
-                  >
-                    <Radio className="h-3.5 w-3.5" />
-                    Connect RTSP stream
-                  </motion.button>
-                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_CRISP}
+                  onClick={() => onOpenModalTab('upload')}
+                  className="btn-cobalt h-8.5 px-3.5 font-mono text-[10.5px] tracking-[0.07em] uppercase"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload footage
+                </motion.button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_CRISP}
+                  onClick={() => onOpenModalTab('rtsp')}
+                  className={
+                    standbyMode === 'aerial'
+                      ? 'inline-flex h-8.5 items-center gap-1.5 rounded-[2px] border border-white/45 bg-[#090b1f]/75 px-3.5 font-mono text-[10.5px] font-medium tracking-[0.07em] text-white uppercase transition-colors hover:bg-white hover:text-[#090b1f]'
+                      : 'btn-outline-editorial h-8.5 px-3.5 font-mono text-[10.5px] tracking-[0.07em] uppercase'
+                  }
+                >
+                  <Radio className="h-3.5 w-3.5" />
+                  Connect RTSP
+                </motion.button>
               </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Unified action dock: floats at bottom of standby bay on sm+, sits cleanly below otherwise */}
       {actionDock}
-      </div>
 
-      {/* Inline error / failed inspection banners */}
+      {/* Inline error / failed banners */}
       {error && (
-        <div
-          className={`mx-3 mb-3 flex flex-wrap items-start justify-between gap-2 rounded-[4px] border border-[#EB5757]/35 bg-[#EB5757]/10 px-3 py-2 text-[12px] text-[#EB5757] ${
-            isStandby ? 'sm:mt-3' : ''
-          }`}
-        >
+        <div className="flex flex-wrap items-start justify-between gap-2 border-t border-[var(--ps-err)]/35 bg-[var(--ps-err-bg)] px-4 py-2.5 text-[12px] text-[var(--ps-err)]">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{error.message}</span>
@@ -696,16 +741,16 @@ export function VideoWorkspace({
             <button
               type="button"
               onClick={onOpenModelStatus}
-              className="shrink-0 font-medium text-[#EEF2F6] underline underline-offset-2 hover:text-[#C6F135]"
+              className="shrink-0 font-mono text-[10.5px] font-medium tracking-[0.06em] uppercase underline underline-offset-2"
             >
-              Open Model Status
+              Open Model Lab
             </button>
           )}
         </div>
       )}
 
       {!error && selectedInspection?.status === 'failed' && selectedInspection.error_message && (
-        <div className="mx-3 mb-3 flex items-start gap-2 rounded-[4px] border border-[#EB5757]/30 bg-[#EB5757]/8 px-3 py-2 text-[12px] text-[#EB5757]">
+        <div className="flex items-start gap-2 border-t border-[var(--ps-err)]/35 bg-[var(--ps-err-bg)] px-4 py-2.5 text-[12px] text-[var(--ps-err)]">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>Inspection failed: {selectedInspection.error_message}</span>
         </div>

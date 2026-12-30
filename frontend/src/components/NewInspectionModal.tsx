@@ -25,6 +25,8 @@ interface NewInspectionModalProps {
   model: ModelStatusResponse | null
   storage: StorageInfoResponse | null
   hasActiveInspection: boolean
+  preferredTracker: string
+  onTrackerChange: (tracker: string) => void
   onClose: () => void
   onUpload: (file: File, options: InspectionTuningOptions) => Promise<void>
   onStartRtsp: (streamUrl: string, options: InspectionTuningOptions) => Promise<void>
@@ -37,6 +39,8 @@ export function NewInspectionModal({
   model,
   storage,
   hasActiveInspection,
+  preferredTracker,
+  onTrackerChange,
   onClose,
   onUpload,
   onStartRtsp,
@@ -46,9 +50,8 @@ export function NewInspectionModal({
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [dragActive, setDragActive] = useState(false)
   const [rtspUrl, setRtspUrl] = useState('')
-  const [confidence, setConfidence] = useState<number>(model?.confidence_threshold ?? 0.25)
+  const [confidence, setConfidence] = useState<number>(model?.confidence_threshold ?? 0.35)
   const [sampleFps, setSampleFps] = useState<number>(model?.frame_sample_fps ?? 5)
-  const [tracker, setTracker] = useState<string>(model?.tracker ?? 'botsort.yaml')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<{ message: string; code: string | null } | null>(null)
 
@@ -66,7 +69,6 @@ export function NewInspectionModal({
     if (model) {
       setConfidence(model.confidence_threshold)
       setSampleFps(model.frame_sample_fps)
-      setTracker(model.tracker || 'botsort.yaml')
     }
   }, [open, initialTab, model])
 
@@ -115,7 +117,7 @@ export function NewInspectionModal({
     const tuning: InspectionTuningOptions = {
       confidence_threshold: confidence,
       frame_sample_fps: sampleFps,
-      tracker,
+      tracker: preferredTracker,
     }
 
     if (tab === 'upload') {
@@ -190,7 +192,7 @@ export function NewInspectionModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06071a]/60 p-4 backdrop-blur-[3px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="new-inspection-title"
@@ -202,47 +204,49 @@ export function NewInspectionModal({
         >
           <motion.div
             key="new-inspection-sheet"
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
+            initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 6 }}
+            exit={{ opacity: 0, scale: 0.985, y: 6 }}
             transition={SPRING_PANEL}
-            className="glass-dock panel-frame w-full max-w-lg overflow-hidden border border-white/[0.14] shadow-2xl"
+            className="panel-dock w-full max-w-lg overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-[var(--ps-rule)] px-5 py-3.5">
               <div>
+                <p className="font-mono text-[9.5px] font-medium tracking-[0.11em] text-[var(--ps-cobalt-ink)] uppercase">
+                  // Capture Setup
+                </p>
                 <h2
                   id="new-inspection-title"
-                  className="text-[14.5px] font-semibold tracking-[-0.015em] text-[#EEF2F6]"
+                  className="font-display text-[24px] leading-tight font-normal tracking-[-0.015em] text-[var(--ps-ink)] uppercase"
                 >
-                  New road inspection
+                  New Road Inspection
                 </h2>
-                <p className="mt-0.5 text-[11.5px] text-[#8E9AA6]">
-                  Upload recorded drone footage or connect a live RTSP stream.
-                </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
                 aria-label="Close modal"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-white/[0.07] bg-[#13181E] text-[#8E9AA6] transition-colors hover:border-white/[0.14] hover:text-[#EEF2F6] disabled:opacity-50"
+                className="btn-outline-editorial h-8 w-8 p-0"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {/* Source segmented tabs */}
-            <div className="border-b border-white/[0.07] px-5 py-2.5">
-              <div className="grid grid-cols-2 gap-1 rounded-[5px] border border-white/[0.07] bg-[#07090B]/80 p-1">
+            <div className="border-b border-[var(--ps-rule)] bg-[var(--ps-surface-alt)] px-5 py-2.5">
+              <div className="grid grid-cols-2 gap-1 rounded-[2px] border border-[var(--ps-rule)] bg-[var(--ps-surface)] p-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setTab('upload')
                     setError(null)
                   }}
-                  className={`relative flex h-8 items-center justify-center gap-2 rounded-[4px] text-[12px] font-medium transition-colors ${
-                    tab === 'upload' ? 'text-[#EEF2F6]' : 'text-[#8E9AA6] hover:text-[#EEF2F6]'
+                  className={`relative flex h-8 items-center justify-center gap-2 rounded-[2px] font-mono text-[10.5px] font-medium tracking-[0.06em] uppercase transition-colors ${
+                    tab === 'upload'
+                      ? 'text-white'
+                      : 'text-[var(--ps-ink-secondary)] hover:text-[var(--ps-ink)]'
                   }`}
                 >
                   {tab === 'upload' && (
@@ -250,7 +254,7 @@ export function NewInspectionModal({
                       layoutId="modal-source-pill"
                       transition={SPRING_CRISP}
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-[4px] border border-white/[0.14] bg-[#192028]"
+                      className="absolute inset-0 rounded-[1px] bg-[var(--ps-cobalt)]"
                     />
                   )}
                   <Upload className="relative z-10 h-3.5 w-3.5" />
@@ -262,8 +266,10 @@ export function NewInspectionModal({
                     setTab('rtsp')
                     setError(null)
                   }}
-                  className={`relative flex h-8 items-center justify-center gap-2 rounded-[4px] text-[12px] font-medium transition-colors ${
-                    tab === 'rtsp' ? 'text-[#EEF2F6]' : 'text-[#8E9AA6] hover:text-[#EEF2F6]'
+                  className={`relative flex h-8 items-center justify-center gap-2 rounded-[2px] font-mono text-[10.5px] font-medium tracking-[0.06em] uppercase transition-colors ${
+                    tab === 'rtsp'
+                      ? 'text-white'
+                      : 'text-[var(--ps-ink-secondary)] hover:text-[var(--ps-ink)]'
                   }`}
                 >
                   {tab === 'rtsp' && (
@@ -271,23 +277,23 @@ export function NewInspectionModal({
                       layoutId="modal-source-pill"
                       transition={SPRING_CRISP}
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-[4px] border border-white/[0.14] bg-[#192028]"
+                      className="absolute inset-0 rounded-[1px] bg-[var(--ps-cobalt)]"
                     />
                   )}
                   <Radio className="relative z-10 h-3.5 w-3.5" />
-                  <span className="relative z-10">Live RTSP stream</span>
+                  <span className="relative z-10">Live RTSP</span>
                 </button>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 p-5">
+            <form onSubmit={handleSubmit} className="space-y-4 bg-[var(--ps-surface)] p-5">
               {modelNotReady && (
-                <div className="flex items-start justify-between gap-3 rounded-[4px] border border-white/[0.07] border-l-2 border-l-[#E5B84B] bg-[#07090B]/70 px-3 py-2 text-[11.5px] text-[#8E9AA6]">
+                <div className="flex items-start justify-between gap-3 rounded-[2px] border border-[var(--ps-rule)] border-l-[3px] border-l-[var(--ps-warn)] bg-[var(--ps-warn-bg)] px-3 py-2 text-[11.5px] text-[var(--ps-ink)]">
                   <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ps-warn)]" />
                     <span>
-                      Trained model weights are not loaded. Inference requires a valid RDD2022 road
-                      damage checkpoint.
+                      Model weights are not loaded. Inference requires a compatible RDD2022
+                      checkpoint at <code className="font-mono text-[10.5px]">backend/models/best.pt</code>.
                     </span>
                   </div>
                   <button
@@ -296,7 +302,7 @@ export function NewInspectionModal({
                       onClose()
                       onOpenModelStatus()
                     }}
-                    className="shrink-0 font-medium text-[#E5B84B] transition-colors hover:text-[#EEF2F6]"
+                    className="shrink-0 font-mono text-[10px] font-semibold tracking-[0.07em] text-[var(--ps-cobalt-ink)] uppercase hover:underline"
                   >
                     Setup
                   </button>
@@ -304,7 +310,7 @@ export function NewInspectionModal({
               )}
 
               {hasActiveInspection && (
-                <div className="flex items-start gap-2 rounded-[4px] border border-white/[0.07] border-l-2 border-l-[#5EC8D8] bg-[#07090B]/70 px-3 py-2 text-[11.5px] text-[#5EC8D8]">
+                <div className="flex items-start gap-2 rounded-[2px] border border-[var(--ps-rule-cobalt)] bg-[var(--ps-info-bg)] px-3 py-2 text-[11.5px] text-[var(--ps-cobalt-ink)]">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>An inspection is currently active. Stop it before starting a new run.</span>
                 </div>
@@ -342,30 +348,30 @@ export function NewInspectionModal({
                         fileInputRef.current?.click()
                       }
                     }}
-                    className={`flex cursor-pointer flex-col items-center justify-center rounded-[5px] border border-dashed px-4 py-8 text-center transition-colors ${
+                    className={`flex cursor-pointer flex-col items-center justify-center rounded-[2px] border border-dashed px-4 py-8 text-center transition-colors ${
                       dragActive
-                        ? 'border-[#C6F135] bg-[#C6F135]/[0.05]'
-                        : 'border-white/[0.14] bg-[#07090B]/60 hover:border-[#5EC8D8]/70'
+                        ? 'border-[var(--ps-cobalt)] bg-[var(--ps-cobalt-wash-strong)]'
+                        : 'border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] hover:border-[var(--ps-cobalt)]'
                     }`}
                   >
                     {selectedFile ? (
                       <>
-                        <FileVideo className="h-6 w-6 text-[#C6F135]" />
-                        <p className="mt-2 max-w-full truncate font-mono text-[12px] font-medium text-[#EEF2F6]">
+                        <FileVideo className="h-6 w-6 text-[var(--ps-cobalt-ink)]" />
+                        <p className="mt-2 max-w-full truncate font-mono text-[12px] font-medium text-[var(--ps-ink)]">
                           {selectedFile.name}
                         </p>
-                        <p className="mt-0.5 font-mono text-[10.5px] text-[#8E9AA6] tabular-nums">
+                        <p className="mt-0.5 font-mono text-[10.5px] text-[var(--ps-ink-muted)] tabular-nums">
                           {formatFileSize(selectedFile.size)} · Click to replace
                         </p>
                       </>
                     ) : (
                       <>
-                        <Upload className="h-5 w-5 text-[#8E9AA6]" />
-                        <p className="mt-2 text-[12.5px] font-medium text-[#EEF2F6]">
+                        <Upload className="h-5 w-5 text-[var(--ps-cobalt-ink)]" />
+                        <p className="mt-2 text-[12.5px] font-medium text-[var(--ps-ink)]">
                           Drop drone video here or browse files
                         </p>
-                        <p className="mt-1 font-mono text-[10.5px] text-[#5A6672]">
-                          {allowedExtensions.join(', ').toUpperCase()} · max {maxUploadMb} MB
+                        <p className="mt-1 font-mono text-[10px] text-[var(--ps-ink-muted)] uppercase">
+                          {allowedExtensions.join(', ')} · max {maxUploadMb} MB
                         </p>
                       </>
                     )}
@@ -375,7 +381,7 @@ export function NewInspectionModal({
                 <div className="space-y-2">
                   <label
                     htmlFor="modal-rtsp-url"
-                    className="block font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#8E9AA6]"
+                    className="block font-mono text-[10px] font-medium tracking-[0.09em] text-[var(--ps-ink-secondary)] uppercase"
                   >
                     RTSP stream URL
                   </label>
@@ -385,10 +391,10 @@ export function NewInspectionModal({
                     value={rtspUrl}
                     onChange={(e) => setRtspUrl(e.target.value)}
                     placeholder="rtsp://camera-host:554/stream"
-                    className="h-9 w-full rounded-[4px] border border-white/[0.14] bg-[#07090B] px-3 font-mono text-[12px] text-[#EEF2F6] placeholder-[#5A6672] transition-colors focus:border-[#C6F135]/80 focus:outline-none"
+                    className="h-9 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface-alt)] px-3 font-mono text-[12px] text-[var(--ps-ink)] placeholder-[var(--ps-ink-muted)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
                   />
-                  <p className="flex items-start gap-1.5 text-[11px] text-[#8E9AA6]">
-                    <Lock className="mt-0.5 h-3 w-3 shrink-0 text-[#5EC8D8]" />
+                  <p className="flex items-start gap-1.5 text-[11px] text-[var(--ps-ink-secondary)]">
+                    <Lock className="mt-0.5 h-3 w-3 shrink-0 text-[var(--ps-cobalt-ink)]" />
                     <span>
                       Embedded stream credentials are masked before saving to inspection history or
                       reports.
@@ -398,18 +404,18 @@ export function NewInspectionModal({
               )}
 
               {/* Inference parameters */}
-              <div className="rounded-[5px] border border-white/[0.07] bg-[#13181E]/65 p-3.5">
-                <div className="mb-3 flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.09em] text-[#8E9AA6]">
-                  <SlidersHorizontal className="h-3 w-3" />
+              <div className="panel-sheet-sunk p-3.5">
+                <div className="mb-3 flex items-center gap-1.5 font-mono text-[10px] font-medium tracking-[0.09em] text-[var(--ps-ink-secondary)] uppercase">
+                  <SlidersHorizontal className="h-3 w-3 text-[var(--ps-cobalt-ink)]" />
                   <span>Inference parameters</span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-[1fr_88px_1.45fr] sm:items-end">
                   <div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <label htmlFor="modal-conf" className="text-[#8E9AA6]">
+                    <div className="flex items-center justify-between font-mono text-[10.5px]">
+                      <label htmlFor="modal-conf" className="text-[var(--ps-ink-secondary)]">
                         Confidence
                       </label>
-                      <span className="font-mono text-[#EEF2F6] tabular-nums">
+                      <span className="font-semibold text-[var(--ps-cobalt-ink)] tabular-nums">
                         {confidence.toFixed(2)}
                       </span>
                     </div>
@@ -421,14 +427,14 @@ export function NewInspectionModal({
                       step={0.05}
                       value={confidence}
                       onChange={(e) => setConfidence(Number(e.target.value))}
-                      className="range-lime mt-2 w-full"
+                      className="range-cobalt mt-2.5 w-full"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="modal-sample-fps"
-                      className="block text-[11px] text-[#8E9AA6]"
+                      className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
                     >
                       Sample FPS
                     </label>
@@ -443,22 +449,22 @@ export function NewInspectionModal({
                         const next = Number(e.target.value)
                         if (!Number.isNaN(next)) setSampleFps(next)
                       }}
-                      className="mt-1 h-8 w-full rounded-[4px] border border-white/[0.14] bg-[#07090B] px-2 font-mono text-[12px] text-[#EEF2F6] tabular-nums transition-colors focus:border-[#C6F135]/80 focus:outline-none"
+                      className="mt-1 h-8 w-full rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 font-mono text-[12px] text-[var(--ps-ink)] tabular-nums transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="modal-tracker"
-                      className="block text-[11px] text-[#8E9AA6]"
+                      className="block font-mono text-[10.5px] text-[var(--ps-ink-secondary)]"
                     >
                       Tracker
                     </label>
                     <select
                       id="modal-tracker"
-                      value={tracker}
-                      onChange={(e) => setTracker(e.target.value)}
-                      className="mt-1 h-8 w-full truncate rounded-[4px] border border-white/[0.14] bg-[#07090B] px-2 text-[12px] whitespace-nowrap text-[#EEF2F6] transition-colors focus:border-[#C6F135]/80 focus:outline-none"
+                      value={preferredTracker}
+                      onChange={(e) => onTrackerChange(e.target.value)}
+                      className="mt-1 h-8 w-full truncate rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 text-[11.5px] whitespace-nowrap text-[var(--ps-ink)] transition-colors focus:border-[var(--ps-cobalt)] focus:outline-none"
                     >
                       {TRACKER_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -471,7 +477,7 @@ export function NewInspectionModal({
               </div>
 
               {error && (
-                <div className="flex items-start justify-between gap-3 rounded-[4px] border border-white/[0.07] border-l-2 border-l-[#EB5757] bg-[#07090B]/70 px-3 py-2 text-[11.5px] text-[#EB5757]">
+                <div className="flex items-start justify-between gap-3 rounded-[2px] border border-[var(--ps-err)]/35 bg-[var(--ps-err-bg)] px-3 py-2 text-[11.5px] text-[var(--ps-err)]">
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{error.message}</span>
@@ -483,21 +489,21 @@ export function NewInspectionModal({
                         onClose()
                         onOpenModelStatus()
                       }}
-                      className="shrink-0 font-medium underline underline-offset-2 transition-colors hover:text-[#EEF2F6]"
+                      className="shrink-0 font-mono text-[10px] font-semibold uppercase underline underline-offset-2"
                     >
-                      Model Status
+                      Model Lab
                     </button>
                   )}
                 </div>
               )}
 
               {/* Footer actions */}
-              <div className="flex items-center justify-end gap-2 border-t border-white/[0.07] pt-3.5">
+              <div className="flex items-center justify-end gap-2 border-t border-[var(--ps-rule)] pt-3.5">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={submitting}
-                  className="h-8 rounded-[4px] border border-white/[0.14] bg-[#13181E] px-3 text-[12px] font-medium text-[#EEF2F6] transition-colors hover:bg-[#192028] disabled:opacity-50"
+                  className="btn-outline-editorial h-8.5 px-3.5 font-mono text-[10.5px] tracking-[0.06em] uppercase"
                 >
                   Cancel
                 </button>
@@ -505,7 +511,7 @@ export function NewInspectionModal({
                   type="submit"
                   whileTap={{ scale: 0.97 }}
                   disabled={submitting || hasActiveInspection}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#C6F135] px-4 text-[12px] font-semibold text-[#07090B] transition-colors hover:bg-[#9DC124] disabled:opacity-50"
+                  className="btn-cobalt h-8.5 px-4 font-mono text-[10.5px] tracking-[0.07em] uppercase"
                 >
                   {submitting
                     ? tab === 'upload'

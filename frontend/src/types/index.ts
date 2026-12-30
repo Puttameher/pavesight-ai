@@ -124,6 +124,34 @@ export interface PaginatedDetectionsResponse {
   offset: number
 }
 
+export interface LiveOverlayDetection {
+  class_name: string
+  display_name: string
+  track_id: number | null
+  confidence: number
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+export interface LiveOverlayFrame {
+  frame_number: number
+  timestamp_seconds: number
+  detections: LiveOverlayDetection[]
+}
+
+export interface LiveOverlayResponse {
+  inspection_id: string
+  status: InspectionStatus
+  video_width: number | null
+  video_height: number | null
+  frames_processed: number
+  total_frames: number | null
+  scanned_until_seconds: number
+  frames: LiveOverlayFrame[]
+}
+
 export interface InspectionTuningOptions {
   confidence_threshold?: number
   frame_sample_fps?: number

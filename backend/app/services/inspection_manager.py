@@ -41,6 +41,8 @@ class InspectionManager:
 
         self._latest_frames: OrderedDict[str, bytes] = OrderedDict()
         self._frame_versions: dict[str, int] = {}
+        self._overlay_frames: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
+        self._overlay_meta: dict[str, dict[str, Any]] = {}
 
     @property
     def active_inspection_id(self) -> str | None:
@@ -79,6 +81,61 @@ class InspectionManager:
                 self._frame_versions.pop(oldest_key, None)
             self._frame_condition.notify_all()
 
+    def _on_overlay_frame(
+        self,
+        inspection_id: str,
+        *,
+        frame_number: int,
+        timestamp_seconds: float,
+        video_width: int,
+        video_height: int,
+        frames_processed: int,
+        total_frames: int | None,
+        detections: list[dict[str, Any]],
+    ) -> None:
+        with self._frame_condition:
+            bucket = self._overlay_frames.get(inspection_id)
+            if bucket is None:
+                bucket = []
+                self._overlay_frames[inspection_id] = bucket
+            else:
+                self._overlay_frames.move_to_end(inspection_id)
+            if len(bucket) < 1500:
+                bucket.append(
+                    {
+                        "frame_number": int(frame_number),
+                        "timestamp_seconds": float(timestamp_seconds),
+                        "detections": detections,
+                    }
+                )
+            self._overlay_meta[inspection_id] = {
+                "video_width": int(video_width),
+                "video_height": int(video_height),
+                "frames_processed": int(frames_processed),
+                "total_frames": int(total_frames) if total_frames is not None else None,
+                "scanned_until_seconds": float(timestamp_seconds),
+            }
+            while len(self._overlay_frames) > 5:
+                oldest_key, _ = self._overlay_frames.popitem(last=False)
+                self._overlay_meta.pop(oldest_key, None)
+
+    def get_overlay_since(self, inspection_id: str, since_frame: int = -1) -> dict[str, Any]:
+        with self._frame_condition:
+            meta = dict(self._overlay_meta.get(inspection_id) or {})
+            bucket = self._overlay_frames.get(inspection_id)
+            if bucket is None:
+                new_frames: list[dict[str, Any]] = []
+            else:
+                new_frames = [f for f in bucket if f["frame_number"] > since_frame]
+        return {
+            "video_width": meta.get("video_width"),
+            "video_height": meta.get("video_height"),
+            "frames_processed": meta.get("frames_processed", 0),
+            "total_frames": meta.get("total_frames"),
+            "scanned_until_seconds": meta.get("scanned_until_seconds", 0.0),
+            "frames": new_frames,
+        }
+
     def _start_job(
         self,
         *,
@@ -112,6 +169,7 @@ class InspectionManager:
                     tracker_config=tracker_resolved,
                     stop_event=stop_event,
                     on_frame=lambda jpg, fps: self._on_frame(inspection_id, jpg, fps),
+                    on_overlay_frame=lambda **payload: self._on_overlay_frame(inspection_id, **payload),
                 )
             finally:
                 with self._lock:

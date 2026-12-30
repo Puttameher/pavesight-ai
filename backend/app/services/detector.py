@@ -343,7 +343,12 @@ class RoadDamageDetector:
 
             frame_h, frame_w = frame.shape[:2]
             frame_area = float(max(1, frame_h * frame_w))
-            max_pothole_ratio = float(getattr(self.settings, "max_pothole_area_ratio", 0.18))
+            max_pothole_ratio = float(getattr(self.settings, "max_pothole_area_ratio", 0.12))
+            pothole_imgsz = max(int(image_size), int(getattr(self.settings, "pothole_image_size", 960)))
+            pothole_conf = max(
+                float(confidence_threshold),
+                float(getattr(self.settings, "pothole_min_confidence", 0.32)),
+            )
 
             start_t = time.perf_counter()
             results = model.predict(
@@ -381,8 +386,8 @@ class RoadDamageDetector:
                 pothole_cls_name = class_names.get(pothole_cls_id, "D40")
                 p_results = pothole_model.predict(
                     source=frame,
-                    conf=confidence_threshold,
-                    imgsz=image_size,
+                    conf=pothole_conf,
+                    imgsz=pothole_imgsz,
                     device=raw_device,
                     verbose=False,
                 )

@@ -17,6 +17,7 @@ from app.models import (
     InspectionDetail,
     InspectionListResponse,
     InspectionSummary,
+    LiveOverlayResponse,
     ModelStatusResponse,
     PaginatedDetectionsResponse,
     RtspInspectionRequest,
@@ -316,6 +317,31 @@ def get_inspection_detections(
         tracked_only=tracked_only,
     )
     return PaginatedDetectionsResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/inspections/{inspection_id}/overlay", response_model=LiveOverlayResponse)
+def get_inspection_overlay(
+    request: Request,
+    inspection_id: str,
+    since_frame: int = Query(default=-1, ge=-1),
+) -> LiveOverlayResponse:
+    db = request.app.state.db
+    manager = request.app.state.manager
+    record = db.get_inspection(inspection_id)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Inspection not found.")
+
+    overlay = manager.get_overlay_since(inspection_id, since_frame=since_frame)
+    return LiveOverlayResponse(
+        inspection_id=inspection_id,
+        status=record["status"],
+        video_width=overlay["video_width"] or record.get("video_width"),
+        video_height=overlay["video_height"] or record.get("video_height"),
+        frames_processed=max(overlay["frames_processed"], record.get("frames_processed", 0)),
+        total_frames=overlay["total_frames"] or record.get("total_frames"),
+        scanned_until_seconds=overlay["scanned_until_seconds"],
+        frames=overlay["frames"],
+    )
 
 
 @router.get("/inspections/{inspection_id}/stream")

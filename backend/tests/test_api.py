@@ -230,3 +230,64 @@ def test_csv_formula_injection_neutralized() -> None:
     assert row["tracker"] == "BoT-SORT Drone"
     assert row["model_checkpoint"] == "YOLO11n · RDD2022"
 
+
+def test_live_overlay_incremental_polling(tmp_path: Path) -> None:
+    client, db = _make_client(tmp_path)
+    db.create_inspection(
+        inspection_id="ov-1",
+        source_type="upload",
+        source_name="road.mp4",
+        status="processing",
+        confidence_threshold=0.25,
+        frame_sample_fps=5.0,
+        tracker="botsort.yaml",
+        model_checkpoint="best.pt",
+    )
+    manager = client.app.state.manager
+    manager._on_overlay_frame(
+        "ov-1",
+        frame_number=0,
+        timestamp_seconds=0.0,
+        video_width=1280,
+        video_height=720,
+        frames_processed=1,
+        total_frames=100,
+        detections=[
+            {
+                "class_name": "D40",
+                "display_name": "Pothole",
+                "track_id": 1,
+                "confidence": 0.72,
+                "x1": 100.0,
+                "y1": 200.0,
+                "x2": 180.0,
+                "y2": 260.0,
+            }
+        ],
+    )
+    manager._on_overlay_frame(
+        "ov-1",
+        frame_number=6,
+        timestamp_seconds=0.2,
+        video_width=1280,
+        video_height=720,
+        frames_processed=2,
+        total_frames=100,
+        detections=[],
+    )
+
+    first = client.get("/api/inspections/ov-1/overlay?since_frame=-1")
+    assert first.status_code == 200
+    body1 = first.json()
+    assert body1["video_width"] == 1280
+    assert body1["video_height"] == 720
+    assert len(body1["frames"]) == 2
+    assert body1["frames"][0]["detections"][0]["class_name"] == "D40"
+
+    inc = client.get("/api/inspections/ov-1/overlay?since_frame=0")
+    assert inc.status_code == 200
+    assert [f["frame_number"] for f in inc.json()["frames"]] == [6]
+
+    missing = client.get("/api/inspections/nope/overlay")
+    assert missing.status_code == 404
+

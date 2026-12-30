@@ -29,11 +29,13 @@ import {
 } from '../utils/format'
 import { SPRING_CRISP, SPRING_PANEL } from '../utils/motion'
 import { AnnotatedVideoPlayer } from './AnnotatedVideoPlayer'
+import { SmoothLiveOverlay } from './SmoothLiveOverlay'
 import { InspectionStatusBadge } from './StatusBadge'
 
 interface VideoWorkspaceProps {
   selectedInspection: InspectionDetail | null
   activeInspectionId: string | null
+  localVideoUrl?: string | null
   model: ModelStatusResponse | null
   storage: StorageInfoResponse | null
   hasAnyInspections: boolean
@@ -69,6 +71,7 @@ function getStandbyModelPill(model: ModelStatusResponse | null): { label: string
 export function VideoWorkspace({
   selectedInspection,
   activeInspectionId,
+  localVideoUrl,
   model,
   storage,
   hasAnyInspections,
@@ -89,6 +92,8 @@ export function VideoWorkspace({
   const [busyAction, setBusyAction] = useState<'upload' | 'rtsp' | 'stop' | null>(null)
   const [error, setError] = useState<{ message: string; code: string | null } | null>(null)
   const [streamError, setStreamError] = useState(false)
+  const [previewMode, setPreviewMode] = useState<'smooth' | 'mjpeg'>('smooth')
+  const [localVideoError, setLocalVideoError] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const rtspInputRef = useRef<HTMLInputElement | null>(null)
@@ -109,6 +114,8 @@ export function VideoWorkspace({
 
   useEffect(() => {
     setStreamError(false)
+    setLocalVideoError(false)
+    setPreviewMode('smooth')
   }, [selectedInspection?.id, selectedInspection?.status])
 
   useEffect(() => {
@@ -504,7 +511,13 @@ export function VideoWorkspace({
             <span className="ps-bracket ps-bracket--tl z-20" aria-hidden="true" />
             <span className="ps-bracket ps-bracket--tr z-20" aria-hidden="true" />
 
-            {streamError ? (
+            {localVideoUrl && !localVideoError && previewMode === 'smooth' ? (
+              <SmoothLiveOverlay
+                inspection={selectedInspection}
+                localVideoUrl={localVideoUrl}
+                onPlaybackError={() => setLocalVideoError(true)}
+              />
+            ) : streamError ? (
               <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center text-[#f2f3f8]">
                 <div className="mb-3 h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-[#6b85ff]" />
                 <p className="font-display text-[22px] tracking-[0.01em] uppercase">
@@ -525,70 +538,108 @@ export function VideoWorkspace({
               />
             )}
 
-            {/* Active scanning animation — ONLY rendered while queued/processing */}
-            <div
-              aria-hidden="true"
-              className="ps-active-scan-grid pointer-events-none absolute inset-0 z-10 overflow-hidden"
-            >
-              <div className="ps-active-scan-beam" />
-            </div>
-
-            <div className="pointer-events-none absolute top-3.5 left-5 z-20 inline-flex items-center gap-2 rounded-[2px] border border-[#7d96ff]/50 bg-[#090b1f]/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-sm">
-              <span className="h-2 w-2 rounded-full bg-[#6b85ff] animate-pulse" />
-              <span>
-                {selectedInspection.status === 'queued'
-                  ? 'PREPARING SCAN'
-                  : 'SCANNING · LIVE BOXES'}
-              </span>
-            </div>
-
-            <div className="panel-dock absolute inset-x-2.5 bottom-2.5 z-20 overflow-hidden bg-[#090b1f]/90 text-white">
-              {selectedInspection.source_type === 'upload' && (
-                <div className="h-[3px] w-full bg-white/15">
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: clampedProgress ?? 0.08 }}
-                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    className="h-full w-full origin-left bg-[#6b85ff]"
-                  />
-                </div>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] tabular-nums">
-                  <span className="text-white/80">
-                    Scanned{' '}
-                    <span className="font-semibold text-white">
-                      {formatInteger(selectedInspection.frames_processed)}
-                    </span>{' '}
-                    frame{selectedInspection.frames_processed === 1 ? '' : 's'}
-                  </span>
-                  {progress !== null && (
-                    <span className="font-semibold text-[#7d96ff]">
-                      {formatPercent(progress, 0)}
-                    </span>
-                  )}
-                  <span className="text-white/80">
-                    Found{' '}
-                    <span className="font-semibold text-[#7d96ff]">
-                      {formatInteger(selectedInspection.unique_tracked_objects)}
-                    </span>{' '}
-                    unique
-                  </span>
-                </div>
-
-                <motion.button
+            {/* Toggle between smooth local video + AI canvas vs backend MJPEG frames */}
+            {localVideoUrl && !localVideoError && (
+              <div
+                role="group"
+                aria-label="Preview mode"
+                className="absolute top-3 right-3 z-30 inline-flex rounded-[2px] border border-white/25 bg-[#090b1f]/85 p-0.5 backdrop-blur-sm"
+              >
+                <button
                   type="button"
-                  whileTap={{ scale: 0.96 }}
-                  transition={SPRING_CRISP}
-                  onClick={handleStop}
-                  disabled={busyAction === 'stop'}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[2px] border border-[#ff6479]/50 bg-[#ff6479]/15 px-2.5 font-mono text-[10px] font-medium tracking-[0.06em] text-[#ff8e9e] uppercase transition-colors hover:bg-[#ff6479] hover:text-white disabled:opacity-50"
+                  onClick={() => setPreviewMode('smooth')}
+                  className={`rounded-[1px] px-2 py-0.5 font-mono text-[9px] font-medium tracking-[0.06em] uppercase transition-colors ${
+                    previewMode === 'smooth'
+                      ? 'bg-[#6b85ff] text-white'
+                      : 'text-white/75 hover:text-white'
+                  }`}
                 >
-                  <Square className="h-2.5 w-2.5 fill-current" />
-                  {busyAction === 'stop' ? 'Stopping...' : 'Stop'}
-                </motion.button>
+                  Smooth
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode('mjpeg')}
+                  className={`rounded-[1px] px-2 py-0.5 font-mono text-[9px] font-medium tracking-[0.06em] uppercase transition-colors ${
+                    previewMode === 'mjpeg'
+                      ? 'bg-[#6b85ff] text-white'
+                      : 'text-white/75 hover:text-white'
+                  }`}
+                >
+                  Scan Feed
+                </button>
               </div>
-            </div>
+            )}
+
+            {/* Active scanning beam — only on raw MJPEG feed so smooth playback stays crisp */}
+            {!(localVideoUrl && !localVideoError && previewMode === 'smooth') && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="ps-active-scan-grid pointer-events-none absolute inset-0 z-10 overflow-hidden"
+                >
+                  <div className="ps-active-scan-beam" />
+                </div>
+
+                <div className="pointer-events-none absolute top-3.5 left-5 z-20 inline-flex items-center gap-2 rounded-[2px] border border-[#7d96ff]/50 bg-[#090b1f]/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-sm">
+                  <span className="h-2 w-2 rounded-full bg-[#6b85ff] animate-pulse" />
+                  <span>
+                    {selectedInspection.status === 'queued'
+                      ? 'PREPARING SCAN'
+                      : 'SCANNING · LIVE BOXES'}
+                  </span>
+                </div>
+              </>
+            )}
+
+            {!(localVideoUrl && !localVideoError && previewMode === 'smooth') && (
+              <div className="panel-dock absolute inset-x-2.5 bottom-2.5 z-20 overflow-hidden bg-[#090b1f]/90 text-white">
+                {selectedInspection.source_type === 'upload' && (
+                  <div className="h-[3px] w-full bg-white/15">
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: clampedProgress ?? 0.08 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                      className="h-full w-full origin-left bg-[#6b85ff]"
+                    />
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] tabular-nums">
+                    <span className="text-white/80">
+                      Scanned{' '}
+                      <span className="font-semibold text-white">
+                        {formatInteger(selectedInspection.frames_processed)}
+                      </span>{' '}
+                      frame{selectedInspection.frames_processed === 1 ? '' : 's'}
+                    </span>
+                    {progress !== null && (
+                      <span className="font-semibold text-[#7d96ff]">
+                        {formatPercent(progress, 0)}
+                      </span>
+                    )}
+                    <span className="text-white/80">
+                      Found{' '}
+                      <span className="font-semibold text-[#7d96ff]">
+                        {formatInteger(selectedInspection.unique_tracked_objects)}
+                      </span>{' '}
+                      unique
+                    </span>
+                  </div>
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING_CRISP}
+                    onClick={handleStop}
+                    disabled={busyAction === 'stop'}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-[2px] border border-[#ff6479]/50 bg-[#ff6479]/15 px-2.5 font-mono text-[10px] font-medium tracking-[0.06em] text-[#ff8e9e] uppercase transition-colors hover:bg-[#ff6479] hover:text-white disabled:opacity-50"
+                  >
+                    <Square className="h-2.5 w-2.5 fill-current" />
+                    {busyAction === 'stop' ? 'Stopping...' : 'Stop'}
+                  </motion.button>
+                </div>
+              </div>
+            )}
           </div>
         ) : selectedInspection ? (
           <div className="h-full w-full bg-[#090b1f]">

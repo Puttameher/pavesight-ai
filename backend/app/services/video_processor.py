@@ -297,6 +297,7 @@ def process_video_inspection(
     tracker_config: str,
     stop_event: threading.Event,
     on_frame: Callable[[bytes, float], None],
+    on_overlay_frame: Callable[..., None] | None = None,
 ) -> None:
     """Execute the end-to-end OpenCV -> YOLO -> BoT-SORT -> Annotation -> DB pipeline."""
     safe_source = (
@@ -528,6 +529,29 @@ def process_video_inspection(
                 jpeg_bytes = encode_jpeg(preview_frame, quality=min(settings.jpeg_preview_quality, 72))
                 if jpeg_bytes is not None:
                     on_frame(jpeg_bytes, processing_fps)
+
+                if on_overlay_frame is not None:
+                    on_overlay_frame(
+                        frame_number=frame_index,
+                        timestamp_seconds=timestamp_seconds,
+                        video_width=video_width,
+                        video_height=video_height,
+                        frames_processed=frames_processed,
+                        total_frames=total_frames,
+                        detections=[
+                            {
+                                "class_name": pred.class_name,
+                                "display_name": pred.display_name,
+                                "track_id": pred.track_id,
+                                "confidence": round(pred.confidence, 4),
+                                "x1": round(pred.x1, 1),
+                                "y1": round(pred.y1, 1),
+                                "x2": round(pred.x2, 1),
+                                "y2": round(pred.y2, 1),
+                            }
+                            for pred in predictions
+                        ],
+                    )
 
                 if len(pending_detections) >= 25 or (time.perf_counter() - last_db_progress_update) >= 1.0:
                     if pending_detections:

@@ -122,6 +122,34 @@ class PaginatedDetectionsResponse(BaseModel):
     offset: int
 
 
+class LiveOverlayDetection(BaseModel):
+    class_name: str
+    display_name: str
+    track_id: int | None = None
+    confidence: float
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+
+
+class LiveOverlayFrame(BaseModel):
+    frame_number: int
+    timestamp_seconds: float
+    detections: list[LiveOverlayDetection]
+
+
+class LiveOverlayResponse(BaseModel):
+    inspection_id: str
+    status: str
+    video_width: int | None = None
+    video_height: int | None = None
+    frames_processed: int = 0
+    total_frames: int | None = None
+    scanned_until_seconds: float = 0.0
+    frames: list[LiveOverlayFrame]
+
+
 class RtspInspectionRequest(BaseModel):
     stream_url: str = Field(..., min_length=7, max_length=2048)
     confidence_threshold: float | None = Field(default=None, ge=0.05, le=0.95)

@@ -24,6 +24,7 @@ import {
 } from '../api/client'
 import { AnnotatedVideoPlayer } from '../components/AnnotatedVideoPlayer'
 import { DamageBreakdownChart } from '../components/DamageBreakdownChart'
+import { SmoothLiveOverlay } from '../components/SmoothLiveOverlay'
 import { InspectionStatusBadge } from '../components/StatusBadge'
 import type { DetectionRecord, InspectionDetail } from '../types'
 import {
@@ -46,6 +47,7 @@ import { AnimatedNumber } from '../utils/motion'
 interface InspectionDetailPageProps {
   inspectionId: string
   inspection: InspectionDetail | null
+  localVideoUrl?: string | null
   error: string | null
   onBack: () => void
   onStop: (id: string) => Promise<void>
@@ -56,6 +58,7 @@ const PAGE_SIZE = 50
 export function InspectionDetailPage({
   inspectionId,
   inspection,
+  localVideoUrl,
   error,
   onBack,
   onStop,
@@ -63,6 +66,7 @@ export function InspectionDetailPage({
   const [stopping, setStopping] = useState(false)
   const [stopError, setStopError] = useState<string | null>(null)
   const [streamError, setStreamError] = useState(false)
+  const [localVideoError, setLocalVideoError] = useState(false)
 
   const [detRows, setDetRows] = useState<DetectionRecord[]>([])
   const [detTotal, setDetTotal] = useState(0)
@@ -77,6 +81,7 @@ export function InspectionDetailPage({
     setClassFilter('')
     setTrackedOnly(false)
     setStreamError(false)
+    setLocalVideoError(false)
     setStopError(null)
   }, [inspectionId])
 
@@ -441,31 +446,39 @@ export function InspectionDetailPage({
           </div>
           <div className="relative aspect-video w-full overflow-hidden bg-[#090b1f]">
             {active ? (
-              <>
-                {streamError ? (
-                  <div className="flex h-full flex-col items-center justify-center px-6 text-center text-[#b4badd]">
-                    <div className="mb-3 h-7 w-7 animate-spin rounded-full border-2 border-white/20 border-t-[#6b85ff]" />
-                    <p className="font-mono text-[12px]">Scanning video frames for road damage...</p>
+              localVideoUrl && !localVideoError ? (
+                <SmoothLiveOverlay
+                  inspection={inspection}
+                  localVideoUrl={localVideoUrl}
+                  onPlaybackError={() => setLocalVideoError(true)}
+                />
+              ) : (
+                <>
+                  {streamError ? (
+                    <div className="flex h-full flex-col items-center justify-center px-6 text-center text-[#b4badd]">
+                      <div className="mb-3 h-7 w-7 animate-spin rounded-full border-2 border-white/20 border-t-[#6b85ff]" />
+                      <p className="font-mono text-[12px]">Scanning video frames for road damage...</p>
+                    </div>
+                  ) : (
+                    <img
+                      src={getStreamUrl(inspection.id)}
+                      alt={`Live scanning preview for ${inspection.source_name}`}
+                      onError={() => setStreamError(true)}
+                      className="h-full w-full bg-[#090b1f] object-contain"
+                    />
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="ps-active-scan-grid pointer-events-none absolute inset-0 z-10 overflow-hidden"
+                  >
+                    <div className="ps-active-scan-beam" />
                   </div>
-                ) : (
-                  <img
-                    src={getStreamUrl(inspection.id)}
-                    alt={`Live scanning preview for ${inspection.source_name}`}
-                    onError={() => setStreamError(true)}
-                    className="h-full w-full bg-[#090b1f] object-contain"
-                  />
-                )}
-                <div
-                  aria-hidden="true"
-                  className="ps-active-scan-grid pointer-events-none absolute inset-0 z-10 overflow-hidden"
-                >
-                  <div className="ps-active-scan-beam" />
-                </div>
-                <div className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-2 rounded-[2px] border border-[#7d96ff]/50 bg-[#090b1f]/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-white uppercase">
-                  <span className="h-2 w-2 rounded-full bg-[#6b85ff] animate-pulse" />
-                  SCANNING · LIVE BOXES
-                </div>
-              </>
+                  <div className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-2 rounded-[2px] border border-[#7d96ff]/50 bg-[#090b1f]/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-white uppercase">
+                    <span className="h-2 w-2 rounded-full bg-[#6b85ff] animate-pulse" />
+                    SCANNING · LIVE BOXES
+                  </div>
+                </>
+              )
             ) : (
               <AnnotatedVideoPlayer inspection={inspection} />
             )}

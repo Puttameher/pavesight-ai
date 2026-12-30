@@ -1,6 +1,5 @@
 import { ArrowRight, WifiOff } from 'lucide-react'
 import { DetectionPanel } from '../components/DetectionPanel'
-import { EmergingModelsDeck } from '../components/EmergingModelsDeck'
 import { InspectionTable } from '../components/InspectionTable'
 import { MetricStrip } from '../components/MetricStrip'
 import { VideoWorkspace } from '../components/VideoWorkspace'
@@ -17,6 +16,7 @@ interface OverviewPageProps {
   apiOffline: boolean
   inspections: InspectionSummary[]
   selectedInspection: InspectionDetail | null
+  localVideoUrl?: string | null
   preferredTracker: string
   onTrackerChange: (tracker: string) => void
   onSelectPreview: (id: string) => void
@@ -34,6 +34,7 @@ export function OverviewPage({
   apiOffline,
   inspections,
   selectedInspection,
+  localVideoUrl,
   preferredTracker,
   onTrackerChange,
   onSelectPreview,
@@ -116,6 +117,7 @@ export function OverviewPage({
             <VideoWorkspace
               selectedInspection={selectedInspection}
               activeInspectionId={health?.active_inspection_id ?? null}
+              localVideoUrl={localVideoUrl}
               model={model}
               storage={health?.storage ?? null}
               hasAnyInspections={inspections.length > 0}
@@ -138,17 +140,8 @@ export function OverviewPage({
         </div>
       </div>
 
-      {/* Full-bleed Electric Cobalt Emerging Models Band (Hermes / Nous signature contrast) */}
-      <EmergingModelsDeck
-        model={model}
-        activeTracker={preferredTracker}
-        onSelectTracker={onTrackerChange}
-        onOpenModelLab={onOpenModelStatus}
-        variant="band"
-      />
-
       {/* Inspection History Archive on Paper */}
-      <div className="mx-auto max-w-[1380px] px-4 pt-8 sm:px-6 sm:pt-10">
+      <div className="mx-auto max-w-[1380px] px-4 pt-6 sm:px-6 sm:pt-8">
         <InspectionTable
           inspections={inspections.slice(0, 8)}
           selectedId={selectedInspection?.id ?? null}

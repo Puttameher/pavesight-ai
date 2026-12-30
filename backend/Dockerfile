@@ -9,6 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8000 \
     MODEL_PATH=/app/models/best.pt \
     POTHOLE_MODEL_PATH=/app/models/pothole.pt \
+    POTHOLE_IMAGE_SIZE=960 \
+    POTHOLE_MIN_CONFIDENCE=0.32 \
+    MAX_POTHOLE_AREA_RATIO=0.12 \
     STORAGE_DIR=/app/storage \
     DATABASE_PATH=/app/storage/pavesight.db
 

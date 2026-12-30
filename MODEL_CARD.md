@@ -9,13 +9,13 @@
     - **SHA-256:** `d262ea5c4f834cc39e3fcaf6c63b5c00012aa69b48b1f2b5d4fcef561162a598` (verified against upstream `SHA256SUMS.txt`)
   - **Companion specialist (potholes):** [`Samdutse/pothole-yolov8`](https://huggingface.co/Samdutse/pothole-yolov8) (`best.pt`, `yolov8s`, 22,519,594 bytes, upstream model card lists no explicit SPDX license — verify before commercial redistribution) → `backend/models/pothole.pt`
     - **SHA-256:** `1067a09d37e4e9081164e6d6da337ad66d8ec7a884a6a194e58703beee804aa2`
-    - **Why added:** Paved-asphalt RDD2022 multi-class models (`Solenvo/yolo11n-rdd2022`, `dronefreak/rdd2022-yolov8s`, `dronefreak/rdd2022-yolo26s`, `rezzzq/yolo12s-road-damage-rdd2022`, `Logesshhh/rdd2022_multiclass`) scored `0` potholes on top-down muddy dirt-track test footage (`19409613-uhd_3840_2160_30fps.mp4`). `Samdutse/pothole-yolov8` detected `10` water-filled road potholes across 6 sampled frames (with `MAX_POTHOLE_AREA_RATIO=0.18` filtering giant background/swamp boxes). Detections are merged with `D40` (`Pothole`) using class-aware IoU NMS (`0.45`).
+    - **Why added:** Paved-asphalt RDD2022 multi-class models (`Solenvo/yolo11n-rdd2022`, `dronefreak/rdd2022-yolov8s`, `dronefreak/rdd2022-yolov8m`, `dronefreak/rdd2022-yolo26s`, `SawantTej/road-damage-yolo`, `rezzzq/yolo12s-road-damage-rdd2022`, `vinothvikas1987/pothole-detection-yolov8`) scored `0` potholes on top-down muddy dirt-track test footage (`19409613`). Across 4 diverse Pexels videos (`drone_mud`, `street_close`, `urban_wet`, `dashcam_rain`), `Samdutse/pothole-yolov8` at `POTHOLE_IMAGE_SIZE=960`, `POTHOLE_MIN_CONFIDENCE=0.32`, and `MAX_POTHOLE_AREA_RATIO=0.12` outperformed every alternative tested (`Logesshhh/potbot_yolov8m`, `Logesshhh/pothole_yolov8`, `Harisanth/Pothole-Finetuned-YOLOv8`, `SafeVixAI/pothole-detector-yolov8n`, `EngJamesO/pothole-detector`, `keremberke/yolov8m-pothole-segmentation`, `severo/yolov8m-pothole-segmentation`). Detections are merged with `D40` (`Pothole`) using class-aware IoU NMS (`0.45`).
   - **Note:** Weights are excluded from git (`backend/models/*.pt` in `.gitignore`). `backend/Dockerfile` downloads and SHA-256-verifies both when built with `--build-arg DOWNLOAD_PRETRAINED_WEIGHTS=true`.
 
 ## Architecture & Inference Stack
 - **Model family:** Ultralytics YOLO11n (`ultralytics==8.4.265`, PyTorch `2.16.0+cpu` in this local environment).
 - **Tracker:** BoT-SORT (`botsort.yaml` default, optional `backend/configs/botsort_drone.yaml` preset with `sparseOptFlow` Global Motion Compensation and `with_reid: False`, plus `bytetrack.yaml` for benchmarking).
-- **Default inference parameters:** `INFERENCE_IMAGE_SIZE=640`, `CONFIDENCE_THRESHOLD=0.35`, `FRAME_SAMPLE_FPS=5`.
+- **Default inference parameters:** `INFERENCE_IMAGE_SIZE=640`, `CONFIDENCE_THRESHOLD=0.25`, `POTHOLE_IMAGE_SIZE=960`, `POTHOLE_MIN_CONFIDENCE=0.32`, `MAX_POTHOLE_AREA_RATIO=0.12`, `FRAME_SAMPLE_FPS=5`.
 
 ## Expected Classes (RDD2022 Taxonomy)
 | Class ID | Code | Display Name |

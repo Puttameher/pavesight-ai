@@ -104,6 +104,18 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedDetail, setSelectedDetail] = useState<InspectionDetail | null>(null)
   const [detailError, setDetailError] = useState<string | null>(null)
+  const [localVideoUrls, setLocalVideoUrls] = useState<Record<string, string>>({})
+  const localVideoUrlsRef = useRef<Record<string, string>>({})
+
+  useEffect(() => {
+    localVideoUrlsRef.current = localVideoUrls
+  }, [localVideoUrls])
+
+  useEffect(() => {
+    return () => {
+      Object.values(localVideoUrlsRef.current).forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [])
 
   const [preferredTracker, setPreferredTracker] = useState<string>(initialTracker.tracker)
   const trackerUserPinnedRef = useRef(initialTracker.pinned)
@@ -294,6 +306,19 @@ export default function App() {
   const handleUpload = useCallback(
     async (file: File, options: InspectionTuningOptions) => {
       const summary = await uploadInspection(file, options)
+      const blobUrl = URL.createObjectURL(file)
+      setLocalVideoUrls((prev) => {
+        const next: Record<string, string> = { ...prev, [summary.id]: blobUrl }
+        const keys = Object.keys(next)
+        if (keys.length > 3) {
+          const toDrop = keys.filter((k) => k !== summary.id).slice(0, keys.length - 3)
+          for (const key of toDrop) {
+            URL.revokeObjectURL(next[key])
+            delete next[key]
+          }
+        }
+        return next
+      })
       userPinnedSelectionRef.current = false
       setSelectedId(summary.id)
       setInspections((prev) => [summary, ...prev.filter((item) => item.id !== summary.id)])
@@ -370,6 +395,9 @@ export default function App() {
                 apiOffline={apiOffline}
                 inspections={inspections}
                 selectedInspection={activeDetailForOverview}
+                localVideoUrl={
+                  activeDetailForOverview ? (localVideoUrls[activeDetailForOverview.id] ?? null) : null
+                }
                 preferredTracker={preferredTracker}
                 onTrackerChange={handleTrackerChange}
                 onSelectPreview={handleSelectPreview}
@@ -395,6 +423,7 @@ export default function App() {
               <InspectionDetailPage
                 inspectionId={route.id}
                 inspection={activeDetailForReport}
+                localVideoUrl={localVideoUrls[route.id] ?? null}
                 error={detailError}
                 onBack={() => navigate({ page: 'inspections' })}
                 onStop={handleStop}

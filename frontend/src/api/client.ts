@@ -5,6 +5,7 @@ import type {
   InspectionStatus,
   InspectionSummary,
   InspectionTuningOptions,
+  LiveOverlayResponse,
   PaginatedDetectionsResponse,
   RtspInspectionPayload,
   SourceType,
@@ -163,6 +164,16 @@ export async function stopInspection(id: string): Promise<InspectionSummary> {
 
 export function getStreamUrl(id: string): string {
   return buildUrl(`/api/inspections/${encodeURIComponent(id)}/stream`)
+}
+
+export async function getInspectionOverlay(
+  id: string,
+  sinceFrame = -1,
+): Promise<LiveOverlayResponse> {
+  const search = new URLSearchParams({ since_frame: String(sinceFrame) })
+  return requestJson<LiveOverlayResponse>(
+    `/api/inspections/${encodeURIComponent(id)}/overlay?${search.toString()}`,
+  )
 }
 
 export function getPreviewUrl(id: string, cacheBust?: string | number): string {

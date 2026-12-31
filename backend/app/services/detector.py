@@ -60,19 +60,31 @@ def _merge_with_nms(
     detections: list[tuple[list[float], float, int, str]],
     iou_threshold: float = 0.45,
 ) -> list[tuple[list[float], float, int, str]]:
-    """Class-aware greedy NMS to avoid double-counting overlapping boxes from dual models."""
+    """Class-aware greedy NMS to avoid double-counting overlapping boxes."""
     ordered = sorted(detections, key=lambda item: item[1], reverse=True)
     kept: list[tuple[list[float], float, int, str]] = []
     for cand in ordered:
         c_box, _, c_cls_id, _ = cand
-        duplicate = False
-        for existing in kept:
-            e_box, _, e_cls_id, _ = existing
-            if c_cls_id == e_cls_id and _box_iou(c_box, e_box) >= iou_threshold:
-                duplicate = True
-                break
-        if not duplicate:
-            kept.append(cand)
+        if any(c_cls_id == k[2] and _box_iou(c_box, k[0]) >= iou_threshold for k in kept):
+            continue
+        kept.append(cand)
+    return kept
+
+
+def _merge_primary_priority(
+    primary: list[tuple[list[float], float, int, str]],
+    secondary: list[tuple[list[float], float, int, str]],
+    *,
+    primary_iou: float = 0.45,
+    cross_iou: float = 0.30,
+) -> list[tuple[list[float], float, int, str]]:
+    """Keep primary model boxes first so companion specialist boxes never overwrite tighter detections."""
+    kept = _merge_with_nms(primary, iou_threshold=primary_iou)
+    for cand in sorted(secondary, key=lambda item: item[1], reverse=True):
+        c_box, _, c_cls_id, _ = cand
+        if any(c_cls_id == k[2] and _box_iou(c_box, k[0]) >= cross_iou for k in kept):
+            continue
+        kept.append(cand)
     return kept
 
 
@@ -236,8 +248,8 @@ class RoadDamageDetector:
         with self._state_lock:
             has_specialist = self._pothole_model is not None
         if has_specialist:
-            return "YOLO11n + YOLOv8s Pothole · RDD2022"
-        return "YOLO11n · RDD2022"
+            return "YOLO11s Unified + YOLOv8s Pothole"
+        return "YOLO11s Unified"
 
     def get_status(self) -> dict[str, Any]:
         """Return a public-safe snapshot of engine readiness (no internal paths)."""
@@ -343,11 +355,11 @@ class RoadDamageDetector:
 
             frame_h, frame_w = frame.shape[:2]
             frame_area = float(max(1, frame_h * frame_w))
-            max_pothole_ratio = float(getattr(self.settings, "max_pothole_area_ratio", 0.12))
+            max_pothole_ratio = float(getattr(self.settings, "max_pothole_area_ratio", 0.10))
             pothole_imgsz = max(int(image_size), int(getattr(self.settings, "pothole_image_size", 960)))
             pothole_conf = max(
                 float(confidence_threshold),
-                float(getattr(self.settings, "pothole_min_confidence", 0.32)),
+                float(getattr(self.settings, "pothole_min_confidence", 0.40)),
             )
 
             start_t = time.perf_counter()
@@ -359,7 +371,7 @@ class RoadDamageDetector:
                 verbose=False,
             )
 
-            merged: list[tuple[list[float], float, int, str]] = []
+            primary_dets: list[tuple[list[float], float, int, str]] = []
             if results:
                 boxes = getattr(results[0], "boxes", None)
                 if boxes is not None and len(boxes) > 0:
@@ -370,10 +382,16 @@ class RoadDamageDetector:
                         b_np.cls.astype(int).tolist(),
                     ):
                         cls_name = class_names.get(int(cls_id), str(cls_id))
-                        merged.append(([float(x) for x in coords], float(conf), int(cls_id), cls_name))
+                        x1, y1, x2, y2 = (float(coords[0]), float(coords[1]), float(coords[2]), float(coords[3]))
+                        if cls_name.strip().lower() in {"d40", "pothole", "potholes"}:
+                            area_ratio = (max(0.0, x2 - x1) * max(0.0, y2 - y1)) / frame_area
+                            if area_ratio > max_pothole_ratio:
+                                continue
+                        primary_dets.append(([x1, y1, x2, y2], float(conf), int(cls_id), cls_name))
 
-            # Run optional companion pothole specialist model (catches top-down / muddy potholes
-            # missed by paved-asphalt RDD2022 checkpoints) and merge via class-aware NMS.
+            # Run optional companion pothole specialist model (catches out-of-distribution
+            # top-down / muddy / dry low-angle potholes) and keep primary boxes first.
+            secondary_dets: list[tuple[list[float], float, int, str]] = []
             if pothole_model is not None:
                 pothole_cls_id = next(
                     (
@@ -407,14 +425,14 @@ class RoadDamageDetector:
                             area_ratio = (max(0.0, x2 - x1) * max(0.0, y2 - y1)) / frame_area
                             if area_ratio > max_pothole_ratio:
                                 continue
-                            merged.append(([x1, y1, x2, y2], float(conf), int(pothole_cls_id), pothole_cls_name))
+                            secondary_dets.append(([x1, y1, x2, y2], float(conf), int(pothole_cls_id), pothole_cls_name))
 
             inference_elapsed = time.perf_counter() - start_t
 
-            if not merged:
+            if not primary_dets and not secondary_dets:
                 return [], inference_elapsed
 
-            merged = _merge_with_nms(merged, iou_threshold=0.45)
+            merged = _merge_primary_priority(primary_dets, secondary_dets, primary_iou=0.45, cross_iou=0.30)
 
             xyxy_list = [m[0] for m in merged]
             conf_list = [m[1] for m in merged]

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.config import is_road_damage_class_set
-from app.services.detector import _box_iou, _merge_with_nms
+from app.services.detector import _box_iou, _merge_primary_priority, _merge_with_nms
 from app.services.tracker import reset_ultralytics_tracker_state, resolve_tracker_config
 
 
@@ -96,6 +96,19 @@ def test_dual_model_nms_deduplicates_overlapping_potholes() -> None:
     )
     assert len(merged) == 3
     assert [round(m[1], 2) for m in merged] == [0.65, 0.55, 0.50]
+
+    # Primary model box must win over overlapping higher-confidence secondary box.
+    prioritized = _merge_primary_priority(
+        primary=[([10.0, 10.0, 50.0, 50.0], 0.30, 3, "D40")],
+        secondary=[
+            ([12.0, 12.0, 52.0, 52.0], 0.88, 3, "D40"),  # overlaps primary -> dropped
+            ([220.0, 220.0, 260.0, 260.0], 0.55, 3, "D40"),  # disjoint -> kept
+        ],
+        primary_iou=0.45,
+        cross_iou=0.30,
+    )
+    assert len(prioritized) == 2
+    assert [round(m[1], 2) for m in prioritized] == [0.30, 0.55]
 
 
 def test_voc_to_yolo_conversion(tmp_path: Path) -> None:

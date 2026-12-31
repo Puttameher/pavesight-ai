@@ -1,18 +1,20 @@
-import type { ReactNode } from 'react'
-import { motion } from 'framer-motion'
-import { Moon, Plus, Search, Sun } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { LogOut, Moon, Plus, Search, Sun, User } from 'lucide-react'
 import type { AppRoute, HealthResponse, ModelHealthState } from '../types'
-import { SPRING_CRISP } from '../utils/motion'
+import { SPRING_CRISP, SPRING_PANEL } from '../utils/motion'
 
 interface LayoutProps {
   route: AppRoute
   health: HealthResponse | null
   apiOffline: boolean
   theme: 'light' | 'dark'
+  guestName?: string | null
   onNavigate: (route: AppRoute) => void
   onOpenNewInspection: () => void
   onOpenCommandMenu: () => void
   onToggleTheme: () => void
+  onExitGuest?: () => void
   children: ReactNode
 }
 
@@ -91,13 +93,37 @@ export function Layout({
   health,
   apiOffline,
   theme,
+  guestName,
   onNavigate,
   onOpenNewInspection,
   onOpenCommandMenu,
   onToggleTheme,
+  onExitGuest,
   children,
 }: LayoutProps) {
   const statusMeta = getHeaderStatusMeta(health, apiOffline)
+  const [guestMenuOpen, setGuestMenuOpen] = useState(false)
+  const guestMenuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!guestMenuOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setGuestMenuOpen(false)
+    }
+    const handleClickOutside = (event: MouseEvent) => {
+      if (guestMenuRef.current && !guestMenuRef.current.contains(event.target as Node)) {
+        setGuestMenuOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [guestMenuOpen])
+
+  const guestLabel = guestName && guestName !== 'Guest Operator' ? guestName : 'Guest'
 
   const isNavActive = (id: 'overview' | 'inspections' | 'model'): boolean => {
     if (id === 'inspections') {
@@ -211,6 +237,60 @@ export function Layout({
                 )}
                 <span className="hidden sm:inline">{theme === 'light' ? 'Dark' : 'Paper'}</span>
               </button>
+
+              {onExitGuest && (
+                <div ref={guestMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setGuestMenuOpen((prev) => !prev)}
+                    aria-expanded={guestMenuOpen}
+                    aria-label="Guest session menu"
+                    title={`Guest mode (${guestName || 'Guest Operator'})`}
+                    className="inline-flex h-8 max-w-[132px] items-center gap-1.5 rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2 font-mono text-[10px] font-medium tracking-[0.07em] text-[var(--ps-ink-secondary)] uppercase transition-colors hover:border-[var(--ps-cobalt)] hover:text-[var(--ps-cobalt-ink)]"
+                  >
+                    <User className="h-3.5 w-3.5 shrink-0 text-[var(--ps-cobalt-ink)]" />
+                    <span className="hidden truncate sm:inline">{guestLabel}</span>
+                  </button>
+
+                  <AnimatePresence>
+                    {guestMenuOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                        transition={SPRING_PANEL}
+                        role="menu"
+                        aria-label="Guest session"
+                        className="panel-dock absolute top-full right-0 z-40 mt-2 w-60 p-3"
+                      >
+                        <p className="font-mono text-[9.5px] font-medium tracking-[0.1em] text-[var(--ps-cobalt-ink)] uppercase">
+                          // Active Session
+                        </p>
+                        <p className="mt-1.5 truncate text-[13px] font-medium text-[var(--ps-ink)]">
+                          {guestName || 'Guest Operator'}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--ps-ink-muted)]">
+                          Guest mode · No sign-in required
+                        </p>
+                        <div className="rule-dotted-t mt-3 pt-2.5">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setGuestMenuOpen(false)
+                              onExitGuest()
+                            }}
+                            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[2px] border border-[var(--ps-rule-strong)] bg-[var(--ps-surface)] px-2.5 font-mono text-[10px] font-medium tracking-[0.06em] text-[var(--ps-ink-secondary)] uppercase transition-colors hover:border-[var(--ps-cobalt)] hover:text-[var(--ps-cobalt-ink)]"
+                          >
+                            <LogOut className="h-3.5 w-3.5" />
+                            Return to entry view
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
 
               <button
                 type="button"

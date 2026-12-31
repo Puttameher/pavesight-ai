@@ -10,6 +10,7 @@ import {
   uploadInspection,
 } from './api/client'
 import { CommandPalette } from './components/CommandPalette'
+import { GuestEntryScreen } from './components/GuestEntryScreen'
 import { Layout } from './components/Layout'
 import { NewInspectionModal } from './components/NewInspectionModal'
 import { InspectionDetailPage } from './pages/InspectionDetailPage'
@@ -64,6 +65,30 @@ function routeToHash(route: AppRoute): string {
   }
 }
 
+const GUEST_SESSION_KEY = 'pavesight-guest-session'
+
+interface GuestSession {
+  name: string
+  enteredAt: string
+}
+
+function getInitialGuestSession(): GuestSession | null {
+  try {
+    const raw = sessionStorage.getItem(GUEST_SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<GuestSession>
+    if (typeof parsed.name === 'string' && parsed.name.trim()) {
+      return {
+        name: parsed.name.trim().slice(0, 40),
+        enteredAt: typeof parsed.enteredAt === 'string' ? parsed.enteredAt : new Date().toISOString(),
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return null
+}
+
 function getInitialTheme(): 'light' | 'dark' {
   try {
     const attr = document.documentElement.getAttribute('data-theme')
@@ -95,6 +120,7 @@ function getInitialTracker(): { tracker: string; pinned: boolean } {
 export default function App() {
   const initialTracker = useMemo(() => getInitialTracker(), [])
   const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(window.location.hash))
+  const [guestSession, setGuestSession] = useState<GuestSession | null>(() => getInitialGuestSession())
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [inspections, setInspections] = useState<InspectionSummary[]>([])
@@ -367,6 +393,38 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
+  const handleEnterGuest = useCallback((displayName: string) => {
+    const nextSession: GuestSession = {
+      name: displayName.trim().slice(0, 40) || 'Guest Operator',
+      enteredAt: new Date().toISOString(),
+    }
+    setGuestSession(nextSession)
+    try {
+      sessionStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(nextSession))
+    } catch {
+      // Ignore storage access errors
+    }
+    userPinnedSelectionRef.current = false
+    setSelectedId(health?.active_inspection_id ?? null)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [health?.active_inspection_id])
+
+  const handleExitGuest = useCallback(() => {
+    setGuestSession(null)
+    try {
+      sessionStorage.removeItem(GUEST_SESSION_KEY)
+    } catch {
+      // Ignore storage access errors
+    }
+    userPinnedSelectionRef.current = false
+    setSelectedId(null)
+    setRoute({ page: 'overview' })
+    if (window.location.hash !== '#overview') {
+      window.location.hash = '#overview'
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
+
   const openModalTab = useCallback((tab: 'upload' | 'rtsp') => {
     setModalInitialTab(tab)
     setModalOpen(true)
@@ -381,6 +439,21 @@ export default function App() {
 
   const routeKey =
     route.page === 'inspection-detail' ? `inspection-detail-${route.id}` : route.page
+  const showGuestEntry = !guestSession && route.page === 'overview'
+
+  if (showGuestEntry) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <GuestEntryScreen
+          health={health}
+          apiOffline={apiOffline}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onEnterGuest={handleEnterGuest}
+        />
+      </MotionConfig>
+    )
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -389,10 +462,12 @@ export default function App() {
         health={health}
         apiOffline={apiOffline}
         theme={theme}
+        guestName={guestSession?.name ?? 'Guest Operator'}
         onNavigate={navigate}
         onOpenNewInspection={() => openModalTab('upload')}
         onOpenCommandMenu={() => setCommandOpen(true)}
         onToggleTheme={toggleTheme}
+        onExitGuest={handleExitGuest}
       >
         <AnimatePresence mode="wait" initial={false}>
           <motion.div

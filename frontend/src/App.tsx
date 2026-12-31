@@ -170,12 +170,16 @@ export default function App() {
 
   const navigate = useCallback((next: AppRoute) => {
     setRoute(next)
+    if (next.page === 'overview') {
+      userPinnedSelectionRef.current = false
+      setSelectedId((prev) => (health?.active_inspection_id ? health.active_inspection_id : prev ? null : prev))
+    }
     const targetHash = routeToHash(next)
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash
     }
     window.scrollTo({ top: 0, behavior: 'auto' })
-  }, [])
+  }, [health?.active_inspection_id])
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -212,7 +216,7 @@ export default function App() {
         if (healthRes.active_inspection_id) {
           return healthRes.active_inspection_id
         }
-        return listRes.items[0]?.id ?? null
+        return null
       })
     } catch {
       setApiOffline(true)
@@ -322,6 +326,7 @@ export default function App() {
       userPinnedSelectionRef.current = false
       setSelectedId(summary.id)
       setInspections((prev) => [summary, ...prev.filter((item) => item.id !== summary.id)])
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       await Promise.all([fetchCoreState(), fetchDetail(summary.id)])
     },
     [fetchCoreState, fetchDetail],
@@ -336,6 +341,7 @@ export default function App() {
       userPinnedSelectionRef.current = false
       setSelectedId(summary.id)
       setInspections((prev) => [summary, ...prev.filter((item) => item.id !== summary.id)])
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       await Promise.all([fetchCoreState(), fetchDetail(summary.id)])
     },
     [fetchCoreState, fetchDetail],
@@ -352,6 +358,13 @@ export default function App() {
   const handleSelectPreview = useCallback((id: string) => {
     userPinnedSelectionRef.current = true
     setSelectedId(id)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const handleClearSelection = useCallback(() => {
+    userPinnedSelectionRef.current = false
+    setSelectedId(null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
   const openModalTab = useCallback((tab: 'upload' | 'rtsp') => {
@@ -401,6 +414,7 @@ export default function App() {
                 preferredTracker={preferredTracker}
                 onTrackerChange={handleTrackerChange}
                 onSelectPreview={handleSelectPreview}
+                onClearSelection={handleClearSelection}
                 onOpenReport={(id) => navigate({ page: 'inspection-detail', id })}
                 onViewAllInspections={() => navigate({ page: 'inspections' })}
                 onOpenModelStatus={() => navigate({ page: 'model' })}

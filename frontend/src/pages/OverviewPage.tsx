@@ -112,7 +112,9 @@ export function OverviewPage({
           </div>
         )}
 
-        <MetricStrip summary={health?.summary ?? null} activeProcessing={activeRun} />
+        {selectedInspection && (
+          <MetricStrip summary={health?.summary ?? null} activeProcessing={activeRun} />
+        )}
 
         {/* Back to landing hero when viewing a selected inspection */}
         {selectedInspection && onClearSelection && !isInspectionActive(selectedInspection.status) && (
@@ -157,92 +159,31 @@ export function OverviewPage({
         </div>
       </div>
 
-      {/* Landing / Pipeline sections — shown on initial standby view, hidden once a video is loaded/analyzing */}
+      {/* Landing models band — shown on fresh standby view, hidden once a video is loaded/analyzing */}
       {!selectedInspection && (
-        <>
-          <section className="mx-auto max-w-[1380px] px-4 pt-2 pb-8 sm:px-6 sm:pb-10">
-            <div className="panel-sheet overflow-hidden">
-              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--ps-rule)] px-5 py-3.5">
-                <div>
-                  <p className="font-mono text-[10px] font-medium tracking-[0.12em] text-[var(--ps-cobalt-ink)] uppercase">
-                    // How It Works
-                  </p>
-                  <h2 className="mt-1 font-display text-[26px] leading-none font-normal tracking-[-0.015em] text-[var(--ps-ink)] uppercase sm:text-[32px]">
-                    Inspection Pipeline
-                  </h2>
-                </div>
-                <p className="max-w-md text-[12px] leading-relaxed text-[var(--ps-ink-secondary)]">
-                  From raw drone or road footage to tracked detections, live preview, and exported
-                  H.264 reports — upload a video above to switch directly into the analysis workspace.
-                </p>
-              </div>
-
-              <div className="grid divide-y divide-[var(--ps-rule)] sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-                {[
-                  {
-                    step: '01',
-                    title: 'Video / RTSP Input',
-                    desc: 'Upload MP4, MOV, or AVI footage, or connect a live RTSP camera stream with credential masking.',
-                  },
-                  {
-                    step: '02',
-                    title: 'ffmpeg & OpenCV',
-                    desc: 'Extracts, samples, and scales frames via a fast ffmpeg pipe to keep heavy 4K clips responsive.',
-                  },
-                  {
-                    step: '03',
-                    title: 'YOLO Detection',
-                    desc: 'Runs custom fine-tuned YOLO11s alongside a YOLOv8s pothole specialist to catch cracks and potholes.',
-                  },
-                  {
-                    step: '04',
-                    title: 'Object Tracking',
-                    desc: 'Associates boxes across frames with ByteTrack or BoT-SORT so the same defect is not double-counted.',
-                  },
-                  {
-                    step: '05',
-                    title: 'Reports & Overlay',
-                    desc: 'Streams live synced boxes over smooth video and exports H.264 MP4, CSV, and JSON inspection reports.',
-                  },
-                ].map((stage) => (
-                  <div key={stage.step} className="bg-[var(--ps-surface)] p-4 sm:p-5">
-                    <span className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--ps-cobalt-ink)]">
-                      {stage.step}
-                    </span>
-                    <h3 className="mt-2 font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--ps-ink)] uppercase">
-                      {stage.title}
-                    </h3>
-                    <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--ps-ink-secondary)]">
-                      {stage.desc}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <EmergingModelsDeck
-            model={model}
-            activeTracker={preferredTracker}
-            onSelectTracker={onTrackerChange}
-            onOpenModelLab={onOpenModelStatus}
-            variant="band"
-          />
-        </>
+        <EmergingModelsDeck
+          model={model}
+          activeTracker={preferredTracker}
+          onSelectTracker={onTrackerChange}
+          onOpenModelLab={onOpenModelStatus}
+          variant="band"
+        />
       )}
 
-      {/* Inspection History Archive on Paper */}
-      <div className="mx-auto max-w-[1380px] px-4 pt-6 sm:px-6 sm:pt-8">
-        <InspectionTable
-          inspections={inspections.slice(0, 8)}
-          selectedId={selectedInspection?.id ?? null}
-          title="Recent Inspection History"
-          emptyMessage="No inspections recorded yet. Upload drone footage or connect an RTSP stream to begin."
-          onOpenReport={onOpenReport}
-          onSelectPreview={onSelectPreview}
-          onViewAll={inspections.length > 8 ? onViewAllInspections : undefined}
-        />
-      </div>
+      {/* Recent inspection history — shown only when inspecting a video (always accessible on Inspections tab) */}
+      {selectedInspection && (
+        <div className="mx-auto max-w-[1380px] px-4 pt-6 sm:px-6 sm:pt-8">
+          <InspectionTable
+            inspections={inspections.slice(0, 8)}
+            selectedId={selectedInspection?.id ?? null}
+            title="Recent Inspection History"
+            emptyMessage="No inspections recorded yet. Upload drone footage or connect an RTSP stream to begin."
+            onOpenReport={onOpenReport}
+            onSelectPreview={onSelectPreview}
+            onViewAll={inspections.length > 8 ? onViewAllInspections : undefined}
+          />
+        </div>
+      )}
     </div>
   )
 }
